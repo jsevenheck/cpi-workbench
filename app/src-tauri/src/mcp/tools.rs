@@ -308,7 +308,7 @@ CPI, per step type, and what is not." })),
              the iFlow sets it, so it comes from outside it; scripts are read as text, so names built at run time are \
              missing) and the links between iFlows (links: each ProcessDirect address and JMS queue, parameters resolved, \
              with the iFlows whose receiver sends there, from, and whose sender listens, to; an empty side has no \
-             imported iFlow). With query and/or kind: which adapters, steps and routes use a value (iFlow, element, \
+             imported iFlow; unresolved: a parameter without a value, so a shared name proves no connection). With query and/or kind: which adapters, steps and routes use a value (iFlow, element, \
              property key), a {{parameter}} resolved from parameters.prop, a Content Modifier table as its matching \
              rows, the parameters whose name or value contains the query and, without kind, the headers and properties \
              whose name contains it. With parameters: true, only the parameters.",

@@ -583,6 +583,16 @@ class ScriptRunnerTest {
         assertFalse(Json.write(same).contains("matches 2 rows"), "the same value twice is no ambiguity");
     }
 
+    /** setProperties with the map getProperties returned (the exchange's own): its entries stay, the new one is added. */
+    @Test
+    void setPropertiesWithTheExchangesOwnMapKeepsItsEntries() throws Exception {
+        Map<String, Object> r = run("def processData(m) { def p = m.getProperties(); p.put('added', 'x'); m.setProperties(p); m }",
+                in("x", List.of(), List.of(hv("kept", "1", "String"))), null);
+        assertTrue(Json.bool(r, "ok", false), () -> Json.write(r));
+        assertEquals("1", entry(r, "properties", "kept").get("value"), () -> Json.write(r));
+        assertEquals("x", entry(r, "properties", "added").get("value"), () -> Json.write(r));
+    }
+
     /** setProperties with a null value leaves that entry out, as setProperty(name, null) does, instead of throwing an NPE. */
     @Test
     void setPropertiesLeavesANullValueOut() throws Exception {

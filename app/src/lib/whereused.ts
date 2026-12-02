@@ -42,7 +42,7 @@ export interface Variable { name: string; kind: 'header' | 'property'; sets: Var
 
 /** ProcessDirect address or JMS queue: the iFlows whose receiver sends there (from) and whose sender listens (to). */
 export interface LinkEnd { iflow: string; element: string; node: string; name: string | null; written?: string }
-export interface Link { adapter: string; address: string; from: LinkEnd[]; to: LinkEnd[] }
+export interface Link { adapter: string; address: string; from: LinkEnd[]; to: LinkEnd[]; unresolved?: boolean }
 
 export interface IndexedIflow {
   iflow: string;

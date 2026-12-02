@@ -17,8 +17,8 @@ of its version.
   step of the iFlow is marked *not set here*; a search also finds these names. MCP: `variables` in
   `iflow_where_used`.
 - **Where used: links between iFlows.** Each ProcessDirect address and JMS queue, with `{{parameters}}` resolved,
-  shows the iFlows that send there and those that receive from there, or that no imported iFlow is at one end.
-  MCP: `links` in the `iflow_where_used` overview.
+  shows the iFlows that send there and those that receive from there, or that no imported iFlow is at one end; an
+  address whose parameter has no value is marked. MCP: `links` in the `iflow_where_used` overview.
 - **Value Mapping checks.** A script run warns when `getMappedValue` matches rows of `platform/value-mappings.json`
   with different values, naming them and the one returned (the first); before, it took the first silently. The
   Platform tab lists such lookups and rows with an empty field below the Value Mapping table.
@@ -28,6 +28,9 @@ of its version.
 - **Groovy: `setProperties` with a `null` value.** `message.setProperties(map)` failed with a
   `NullPointerException` when the map held a `null` value; it now leaves that entry out, as `setProperty(name, null)`
   does (an assumption: what a tenant does is not verified).
+- **Groovy: `setProperties` with the map from `getProperties()`.** `def p = message.getProperties(); p.put('x', 1);
+  message.setProperties(p)` emptied all properties, because the exchange's own map was cleared before it was copied.
+  The map is now copied first (an assumption as for the rest of `setProperties`: not verified on a tenant).
 - **Flow Steps: the null-property warning of Router, Filter, Splitter and Converter.** When one of their expressions
   is evaluated with Camel Simple and an input property is `null`, the warning that it is left out now shows in the
   result, in the app and through MCP's `run_flow_step`, as it already did for a Content Modifier and a script. The

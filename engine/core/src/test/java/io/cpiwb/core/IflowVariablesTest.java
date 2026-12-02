@@ -8,7 +8,7 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 /** Headers and properties per iFlow, and the ProcessDirect and JMS links between iFlows, over two synthetic iFlows. */
 @SuppressWarnings("unchecked")
@@ -67,11 +67,16 @@ class IflowVariablesTest {
         assertEquals(Map.of(
                 "JMS Q_ORDERS", "Sender_Flow -> Receiver_Flow",
                 "ProcessDirect /archive", "Receiver_Flow -> ",
+                "ProcessDirect {{AuditAddress}}", "Receiver_Flow -> ",
                 "ProcessDirect /orders/process", "Sender_Flow -> Receiver_Flow"), byAddress);
         // The address as written, when a parameter was resolved.
         Map<String, Object> pd = links.stream().filter(l -> "/orders/process".equals(l.get("address"))).findFirst().orElseThrow();
         assertEquals("{{PD_Target}}", ((Map<String, Object>) ((List<Object>) pd.get("from")).get(0)).get("written"));
-        assertTrue(((Map<String, Object>) ((List<Object>) pd.get("to")).get(0)).get("written") == null);
+        assertNull(((Map<String, Object>) ((List<Object>) pd.get("to")).get(0)).get("written"));
+        assertNull(pd.get("unresolved"));
+        // A parameter without a value stays as written and is marked: another iFlow with the same name is no proof.
+        assertEquals(true, links.stream().filter(l -> "{{AuditAddress}}".equals(l.get("address"))).findFirst().orElseThrow()
+                .get("unresolved"));
     }
 
     private static String ends(Object list) {

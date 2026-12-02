@@ -211,7 +211,8 @@ come with the app; **Save** asks where to keep them, once a project is open. As 
     text, not run: a name built at run time is missing and a call in a comment counts. *Not set here* marks a name
     that is read but that no step of the iFlow sets (it comes from the sender, an adapter, the runtime or a calling
     iFlow). **Links between iFlows** pairs each ProcessDirect address and JMS queue, `{{parameters}}` resolved and
-    compared exactly as written, with the iFlows that send there and those that receive from there. **← Overview** leaves a search; the iFlow picker narrows both views.
+    compared exactly as written, with the iFlows that send there and those that receive from there; *no value* marks an address whose parameter
+    has no value, so a shared parameter name proves no connection. **← Overview** leaves a search; the iFlow picker narrows both views.
   * **Search**: type a host, a credential or key alias, a queue, a script file, a `{{parameter}}`, a header or
     property name or any value; it
     lists every step, adapter and Router route whose settings contain it, grouped by iFlow. A key name (`address`)

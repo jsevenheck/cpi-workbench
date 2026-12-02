@@ -192,7 +192,7 @@ public final class IflowIndex {
      * The headers and properties the iFlow's steps set and read, by name: Content Modifier rows (Create and Delete set,
      * a row of type header or property reads), Camel Simple references in any setting (conditions, expressions,
      * adapter settings, a body), and literal names in its scripts' {@code getHeader}, {@code setHeader},
-     * {@code getProperty}, {@code setProperty} and {@code getHeaders().get} calls. Scripts are read as text, not
+     * {@code getProperty}, {@code setProperty} and {@code getHeaders().get} calls (and their property forms). Scripts are read as text, not
      * compiled (that could run code): a name built at run time is not found, and a call in a comment is. Names an
      * XPath reads as {@code $name} are not listed. A name read and not set may come from the sender, an adapter, the
      * runtime or a calling iFlow ({@code notSet}). Scripts that could not be read go to {@code unread}.
@@ -239,7 +239,7 @@ public final class IflowIndex {
                     if (!Boolean.TRUE.equals(step.get("fileFound"))) {
                         throw new IOException("not in the project");
                     }
-                    text = Files.readString(ProjectPaths.checked(projectRoot, projectRoot.resolve(file)));
+                    text = TextFiles.read(ProjectPaths.checked(projectRoot, projectRoot.resolve(file)));
                 } catch (IOException | RuntimeException x) {
                     unread.add(Json.o().with("file", file).with("step", stepName).with("error", x.getMessage()));
                     continue;
@@ -294,6 +294,10 @@ public final class IflowIndex {
             String resolved = m.replaceAll(r -> Matcher.quoteReplacement(values.getProperty(r.group(1).trim(), r.group())));
             Json.Obj link = links.computeIfAbsent(adapter + "\u0000" + resolved, k -> Json.o().with("adapter", adapter)
                     .with("address", resolved).with("from", new ArrayList<>()).with("to", new ArrayList<>()));
+            if (PARAM.matcher(resolved).find()) {
+                // A parameter without a value: iFlows that share its name are not shown to be connected.
+                link.with("unresolved", true);
+            }
             @SuppressWarnings("unchecked")
             List<Object> side = (List<Object>) link.get("receiver".equals(entry.get("direction")) ? "from" : "to");
             Json.Obj end = Json.o().with("iflow", e.iflow).with("element", entry.get("element")).with("node", entry.get("node"))
@@ -304,7 +308,8 @@ public final class IflowIndex {
 
     /**
      * The links, with the matching rule: addresses and queues are compared exactly as written after resolving
-     * parameters. An empty side means no imported iFlow is at that end (it may be outside the project).
+     * parameters. An empty side means no imported iFlow is at that end (it may be outside the project);
+     * {@code unresolved} marks an address that still holds a parameter without a value.
      */
     private static List<Object> linkList(Map<String, Json.Obj> links) {
         return new ArrayList<>(links.values());

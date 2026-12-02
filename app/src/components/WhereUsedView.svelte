@@ -184,7 +184,8 @@
         <p class="muted small">ProcessDirect addresses and JMS queues, <code>{'{{'}parameters{'}}'}</code> resolved, compared
           exactly as written: the iFlows whose receiver adapter sends there and whose sender adapter receives from there.</p>
         {#each shownLinks as l (l.adapter + l.address)}
-          <div class="link-row"><span class="kind">{l.adapter}</span> <span class="mono">{l.address}</span>:
+          <div class="link-row"><span class="kind">{l.adapter}</span> <span class="mono">{l.address}</span>{#if l.unresolved}<span
+            class="flag warn" title="A parameter without a value in parameters.prop: iFlows that share its name need not be connected">no value</span>{/if}:
             {@render ends(l.from)} → {@render ends(l.to)}</div>
         {:else}<p class="muted small">No ProcessDirect or JMS adapter.</p>{/each}
       </section>

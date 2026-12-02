@@ -302,10 +302,16 @@ CPI, per step type, and what is not." })),
         tool("iflow_where_used", "Where used in the imported iFlows",
             "The Where used tab for the iFlows under iflows/ (read-only, nothing connects to a tenant). Without query or \
              kind: an overview of the addresses, credentials, queues, key aliases and files they use, with the number of \
-             places and what {{parameters}} resolve to, and each iFlow's externalized parameters. With query and/or kind: \
-             which adapters, steps and routes use a value (iFlow, element, property key), a {{parameter}} resolved from \
-             parameters.prop, a Content Modifier table as its matching rows, and the parameters whose name or value \
-             contains the query. With parameters: true, only the parameters.",
+             places and what {{parameters}} resolve to, each iFlow's externalized parameters, its headers and properties \
+             (variables: where Content Modifier rows, ${header.x} / ${property.x} references and its scripts' literal \
+             getHeader / setHeader / getProperty / setProperty calls set or read each name; notSet: read, but no step of \
+             the iFlow sets it, so it comes from outside it; scripts are read as text, so names built at run time are \
+             missing) and the links between iFlows (links: each ProcessDirect address and JMS queue, parameters resolved, \
+             with the iFlows whose receiver sends there, from, and whose sender listens, to; an empty side has no \
+             imported iFlow). With query and/or kind: which adapters, steps and routes use a value (iFlow, element, \
+             property key), a {{parameter}} resolved from parameters.prop, a Content Modifier table as its matching \
+             rows, the parameters whose name or value contains the query and, without kind, the headers and properties \
+             whose name contains it. With parameters: true, only the parameters.",
             where_used, &[], Effect::ReadOnly),
         tool("iflow_diagram", "How an imported iFlow flows",
             "The Diagram tab as text (read-only): an imported iFlow's processes (the integration process, exception \
@@ -757,17 +763,26 @@ fn where_used(server: &Server, args: &Args) -> Result<Value, String> {
     if only_parameters && (args.contains_key("query") || args.contains_key("kind")) {
         return Err("parameters lists the parameters; give query or kind without it.".into());
     }
-    let index: Vec<Value> = engine_call(server, rt, "iflow.index", json!({}))?["iflows"].as_array().cloned().unwrap_or_default()
+    let all = engine_call(server, rt, "iflow.index", json!({}))?;
+    let index: Vec<Value> = all["iflows"].as_array().cloned().unwrap_or_default()
         .into_iter().filter(|i| iflow.is_none_or(|f| i["iflow"] == f)).collect();
     let parameters = |index: &[Value]| -> Vec<Value> { index.iter()
         .map(|i| json!({ "iflow": i["iflow"], "name": i["name"], "error": i["error"], "parameters": i["parameters"] })).collect() };
+    // Headers and properties per iFlow, as the tab lists them; a script the reader could not open is named.
+    let variables = |index: &[Value]| -> Vec<Value> { index.iter().filter(|i| !i["variables"].as_array().is_none_or(Vec::is_empty)
+        || !i["scriptsUnread"].as_array().is_none_or(Vec::is_empty))
+        .map(|i| json!({ "iflow": i["iflow"], "name": i["name"], "variables": i["variables"], "scriptsUnread": i["scriptsUnread"] })).collect() };
     if only_parameters {
         return Ok(json!({ "iflows": parameters(&index) }));
     }
     let query = str_arg(args, "query").unwrap_or_default().trim();
     let kind = str_arg(args, "kind");
     if query.is_empty() && kind.is_none() {
-        return Ok(json!({ "uses": whereused::inventory(&index), "iflows": parameters(&index) }));
+        // The links of the shown iFlows: ProcessDirect addresses and JMS queues with the iFlows at both ends.
+        let links: Vec<Value> = all["links"].as_array().cloned().unwrap_or_default().into_iter().filter(|l| iflow.is_none_or(|f|
+            ["from", "to"].iter().any(|side| l[side].as_array().is_some_and(|ends| ends.iter().any(|e| e["iflow"] == f))))).collect();
+        return Ok(json!({ "uses": whereused::inventory(&index), "iflows": parameters(&index), "variables": variables(&index),
+            "links": links }));
     }
     let mut params = json!({ "query": query });
     for key in ["kind", "iflow"] {
@@ -799,6 +814,10 @@ fn where_used(server: &Server, args: &Args) -> Result<Value, String> {
     // Parameters by name or value, unless the kind asks for another kind of setting (as the tab does).
     if kind.is_none_or(|k| k == "parameter") {
         r["parameters"] = json!(parameters(&whereused::matching_parameters(&index, query)));
+    }
+    // Headers and properties by name, also those only scripts use (as the tab does).
+    if kind.is_none() {
+        r["variables"] = json!(variables(&whereused::matching_variables(&index, query)));
     }
     Ok(r)
 }

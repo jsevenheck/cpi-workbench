@@ -516,10 +516,13 @@ what the app already imports, by stage:
   and the Platform table lists such lookups and rows with an empty field.
 * **Existed already:** validating an XSLT output against an XSD (the XSD tab's *Use XSLT output*, MCP
   `validate_xsd` with `messageFrom`). A button for it in the XSLT tab would only save a tab switch.
-* **Next candidates:** where a header or property is set and where it is read across Content Modifiers, Router
-  and Filter conditions and scripts, flagging "read but never set" (scripts read as text, so a heuristic); which
-  iFlow calls which through a ProcessDirect address or JMS queue in a package; more rules in the Groovy
-  migration lint (Groovy 2.4 → 4, Java 8 → 21), each with a source.
+* **Taken in a second step:** where each header and property is set and read (Content Modifier rows, Camel
+  Simple references in any setting, the scripts' literal `getHeader` / `setHeader` / `getProperty` / `setProperty`
+  calls, read as text), with "not set here"; which iFlow sends to which through a ProcessDirect address or JMS
+  queue, matched exactly after resolving parameters. Both are computed by `IflowIndex` for the tab and MCP alike.
+* **Next candidates:** more rules in the Groovy migration lint (Groovy 2.4 → 4, Java 8 → 21), each with a source;
+  names an XPath reads as `$name`; whether headers and properties cross a ProcessDirect call (needs SAP's
+  documentation or a probe before the app says so).
 * **Open, previously not taken:** a Markdown document per iFlow and a diff of two exports of one iFlow (the 0.6.0
   review left out an architecture document generator and schema / contract diffs, §10.6); review rules for
   iFlows (a governance lint was not taken, see below); generated Spock / JUnit tests for scripts against the

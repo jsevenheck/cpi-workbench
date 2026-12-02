@@ -120,6 +120,20 @@ pub fn matching_parameters(index: &[Value], query: &str) -> Vec<Value> {
     }).collect()
 }
 
+/// Each iFlow's headers and properties whose name contains the query (ignoring case); iFlows without one left out.
+pub fn matching_variables(index: &[Value], query: &str) -> Vec<Value> {
+    let q = query.trim().to_lowercase();
+    if q.is_empty() {
+        return Vec::new();
+    }
+    index.iter().filter_map(|i| {
+        let vs: Vec<Value> = list(&i["variables"]).iter().filter(|v| s(&v["name"]).to_lowercase().contains(&q)).cloned().collect();
+        let mut i = i.clone();
+        i["variables"] = Value::Array(vs);
+        (!list(&i["variables"]).is_empty()).then_some(i)
+    }).collect()
+}
+
 /// The cells of one `<row>`: `<cell id='…'>…</cell>`, non-empty ones, decoded.
 fn cells(row: &str) -> Vec<Value> {
     let mut out = Vec::new();
@@ -183,6 +197,12 @@ mod tests {
         for c in list(&f["parameters"]) {
             let got: Vec<Value> = matching_parameters(index, s(&c["query"])).iter()
                 .map(|i| json!([i["iflow"], list(&i["parameters"]).iter().map(|p| p["name"].clone()).collect::<Vec<_>>()]))
+                .collect();
+            assert_eq!(Value::Array(got), c["expected"], "{}", c["query"]);
+        }
+        for c in list(&f["variables"]) {
+            let got: Vec<Value> = matching_variables(index, s(&c["query"])).iter()
+                .map(|i| json!([i["iflow"], list(&i["variables"]).iter().map(|v| v["name"].clone()).collect::<Vec<_>>()]))
                 .collect();
             assert_eq!(Value::Array(got), c["expected"], "{}", c["query"]);
         }

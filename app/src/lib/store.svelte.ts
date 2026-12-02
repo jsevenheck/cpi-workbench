@@ -1,6 +1,6 @@
 import { EXAMPLES } from './examples';
 import type { IflowModel } from './iflowmodel';
-import type { IndexEntry, IndexedIflow } from './whereused';
+import type { IndexEntry, IndexedIflow, Link } from './whereused';
 import { addRun, type HistoryEntry } from './history';
 import { call, flowEngineCall, openProject, closeProject as closeEngineProject, availableProfiles, DEFAULT_PROFILE, EngineError, type Profile, type ProfileInfo } from './engine';
 import type { Diagnostic, FileEntry, GroovyResult, Row, XsltResult } from './types';
@@ -47,6 +47,8 @@ export const whereUsed = $state({
   /** The query the hits are for. */
   searched: '',
   index: [] as IndexedIflow[],
+  /** ProcessDirect addresses and JMS queues with the iFlows at both ends (engine `iflow.index`). */
+  links: [] as Link[],
   error: '',
 });
 
@@ -81,9 +83,10 @@ export async function loadIflowIndex() {
   if (!app.project) return;
   const seq = ++indexSeq;
   try {
-    const iflows = (await call('iflow.index')).iflows;
+    const r = await call('iflow.index');
     if (seq !== indexSeq) return;
-    whereUsed.index = iflows;
+    whereUsed.index = r.iflows;
+    whereUsed.links = r.links ?? [];
     whereUsed.error = '';
   } catch (e) {
     if (seq === indexSeq) whereUsed.error = (e as Error).message;

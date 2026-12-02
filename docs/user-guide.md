@@ -205,8 +205,15 @@ come with the app; **Save** asks where to keep them, once a project is open. As 
     by name (the path is the tooltip). Below, **Parameters** lists each iFlow's externalized parameters with value,
     type and description (`parameters.prop`, `parameters.propdef`), where they are used, and marks those that are
     *unused* or have *no value*, and those another imported iFlow gives a different value (*differs*, the values
-    in the tooltip; often intended, e.g. one host name per partner). **← Overview** leaves a search; the iFlow picker narrows both views.
-  * **Search**: type a host, a credential or key alias, a queue, a script file, a `{{parameter}}` or any value; it
+    in the tooltip; often intended, e.g. one host name per partner). **Headers and properties** lists, per iFlow, which
+    steps set and read each name: Content Modifier rows, `${header.x}` and `${property.x}` in any setting, and the
+    scripts' `getHeader`, `setHeader`, `getProperty` and `setProperty` calls with a literal name. Scripts are read as
+    text, not run: a name built at run time is missing and a call in a comment counts. *Not set here* marks a name
+    that is read but that no step of the iFlow sets (it comes from the sender, an adapter, the runtime or a calling
+    iFlow). **Links between iFlows** pairs each ProcessDirect address and JMS queue, `{{parameters}}` resolved and
+    compared exactly as written, with the iFlows that send there and those that receive from there. **← Overview** leaves a search; the iFlow picker narrows both views.
+  * **Search**: type a host, a credential or key alias, a queue, a script file, a `{{parameter}}`, a header or
+    property name or any value; it
     lists every step, adapter and Router route whose settings contain it, grouped by iFlow. A key name (`address`)
     finds that setting everywhere. **Kind** narrows to addresses, credentials, queues, key aliases, files or
     parameters, where the adapter's setting says what it holds (from public exports; other settings are searched

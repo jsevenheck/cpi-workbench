@@ -34,6 +34,16 @@ export interface Parameter {
   otherValues?: { iflow: string; value: string }[];
 }
 
+/** A step that sets or reads a header or property, and how (a Content Modifier row, a condition, a script call). */
+export interface VariablePlace { element: string; node: string; name: string | null; how: string }
+
+/** A header or property an iFlow's steps set or read (IflowIndex.variables); notSet: read, but no step sets it. */
+export interface Variable { name: string; kind: 'header' | 'property'; sets: VariablePlace[]; reads: VariablePlace[]; notSet: boolean }
+
+/** ProcessDirect address or JMS queue: the iFlows whose receiver sends there (from) and whose sender listens (to). */
+export interface LinkEnd { iflow: string; element: string; node: string; name: string | null; written?: string }
+export interface Link { adapter: string; address: string; from: LinkEnd[]; to: LinkEnd[] }
+
 export interface IndexedIflow {
   iflow: string;
   name: string | null;
@@ -41,6 +51,9 @@ export interface IndexedIflow {
   error: string | null;
   entries: IndexEntry[];
   parameters: Parameter[];
+  variables?: Variable[];
+  /** Script files the variables could not read. */
+  scriptsUnread?: { file: string; step: string | null; error: string }[];
 }
 
 export const KINDS: [string, string][] = [['', 'Anything'], ['address', 'Address'], ['credential', 'Credential'],
@@ -182,6 +195,14 @@ export function matchingParameters(index: IndexedIflow[], query: string): Indexe
   return index.map((i) => ({ ...i, parameters: i.parameters.filter((p) =>
     p.name.toLowerCase().includes(q) || (p.value ?? '').toLowerCase().includes(q)) }))
     .filter((i) => i.parameters.length);
+}
+
+/** For a search: each iFlow's headers and properties whose name contains the query (ignoring case); iFlows without one left out. */
+export function matchingVariables(index: IndexedIflow[], query: string): IndexedIflow[] {
+  const q = query.trim().toLowerCase();
+  if (!q) return [];
+  return index.map((i) => ({ ...i, variables: (i.variables ?? []).filter((v) => v.name.toLowerCase().includes(q)) }))
+    .filter((i) => i.variables.length);
 }
 
 export interface TableHit {

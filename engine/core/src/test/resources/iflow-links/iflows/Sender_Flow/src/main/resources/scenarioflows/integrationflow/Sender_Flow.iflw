@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Synthetic iFlow for headers and properties and the links between iFlows (ProcessDirect, JMS). -->
+<bpmn2:definitions xmlns:bpmn2="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:ifl="http:///com.sap.ifl.model/Ifl.xsd" id="Definitions_1">
+  <bpmn2:collaboration id="Collaboration_1" name="Sender flow">
+    <bpmn2:participant id="Participant_1" ifl:type="EndpointRecevier" name="Order processing"><bpmn2:extensionElements><ifl:property><key>ifl:type</key><value>EndpointRecevier</value></ifl:property></bpmn2:extensionElements></bpmn2:participant>
+    <bpmn2:participant id="Participant_2" ifl:type="EndpointRecevier" name="Order queue"><bpmn2:extensionElements><ifl:property><key>ifl:type</key><value>EndpointRecevier</value></ifl:property></bpmn2:extensionElements></bpmn2:participant>
+    <bpmn2:participant id="Participant_Process_1" ifl:type="IntegrationProcess" name="Integration Process" processRef="Process_1"><bpmn2:extensionElements></bpmn2:extensionElements></bpmn2:participant>
+    <bpmn2:messageFlow id="MessageFlow_1" name="ProcessDirect" sourceRef="EndEvent_1" targetRef="Participant_1"><bpmn2:extensionElements><ifl:property><key>ComponentType</key><value>ProcessDirect</value></ifl:property><ifl:property><key>direction</key><value>Receiver</value></ifl:property><ifl:property><key>address</key><value>{{PD_Target}}</value></ifl:property></bpmn2:extensionElements></bpmn2:messageFlow>
+    <bpmn2:messageFlow id="MessageFlow_2" name="JMS" sourceRef="EndEvent_1" targetRef="Participant_2"><bpmn2:extensionElements><ifl:property><key>ComponentType</key><value>JMS</value></ifl:property><ifl:property><key>direction</key><value>Receiver</value></ifl:property><ifl:property><key>QueueName_outbound</key><value>Q_ORDERS</value></ifl:property></bpmn2:extensionElements></bpmn2:messageFlow>
+  </bpmn2:collaboration>
+  <bpmn2:process id="Process_1" name="Integration Process">
+    <bpmn2:startEvent id="StartEvent_1" name="Start"/>
+    <bpmn2:callActivity id="CallActivity_1" name="Set ids"><bpmn2:extensionElements><ifl:property><key>activityType</key><value>Enricher</value></ifl:property><ifl:property><key>headerTable</key><value>&lt;row&gt;&lt;cell id='Action'&gt;Create&lt;/cell&gt;&lt;cell id='Type'&gt;expression&lt;/cell&gt;&lt;cell id='Value'&gt;${property.SourceId}&lt;/cell&gt;&lt;cell id='Name'&gt;OrderId&lt;/cell&gt;&lt;/row&gt;&lt;row&gt;&lt;cell id='Action'&gt;Delete&lt;/cell&gt;&lt;cell id='Type'&gt;constant&lt;/cell&gt;&lt;cell id='Value'&gt;&lt;/cell&gt;&lt;cell id='Name'&gt;Temp*&lt;/cell&gt;&lt;/row&gt;</value></ifl:property><ifl:property><key>propertyTable</key><value>&lt;row&gt;&lt;cell id='Action'&gt;Create&lt;/cell&gt;&lt;cell id='Type'&gt;header&lt;/cell&gt;&lt;cell id='Value'&gt;X-Source&lt;/cell&gt;&lt;cell id='Name'&gt;SourceId&lt;/cell&gt;&lt;/row&gt;</value></ifl:property></bpmn2:extensionElements></bpmn2:callActivity>
+    <bpmn2:callActivity id="CallActivity_2" name="Enrich"><bpmn2:extensionElements><ifl:property><key>activityType</key><value>Script</value></ifl:property><ifl:property><key>subActivityType</key><value>GroovyScript</value></ifl:property><ifl:property><key>script</key><value>enrich.groovy</value></ifl:property></bpmn2:extensionElements></bpmn2:callActivity>
+    <bpmn2:callActivity id="CallActivity_3" name="Gone"><bpmn2:extensionElements><ifl:property><key>activityType</key><value>Script</value></ifl:property><ifl:property><key>subActivityType</key><value>GroovyScript</value></ifl:property><ifl:property><key>script</key><value>gone.groovy</value></ifl:property></bpmn2:extensionElements></bpmn2:callActivity>
+    <bpmn2:endEvent id="EndEvent_1" name="End"><bpmn2:messageEventDefinition/></bpmn2:endEvent>
+    <bpmn2:sequenceFlow id="SequenceFlow_1" sourceRef="StartEvent_1" targetRef="CallActivity_1"/>
+    <bpmn2:sequenceFlow id="SequenceFlow_2" sourceRef="CallActivity_1" targetRef="CallActivity_2"/>
+    <bpmn2:sequenceFlow id="SequenceFlow_3" sourceRef="CallActivity_2" targetRef="CallActivity_3"/>
+    <bpmn2:sequenceFlow id="SequenceFlow_4" sourceRef="CallActivity_3" targetRef="EndEvent_1"/>
+  </bpmn2:process>
+</bpmn2:definitions>

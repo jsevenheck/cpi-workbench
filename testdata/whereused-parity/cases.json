@@ -104,6 +104,36 @@
           "unused": true,
           "unresolved": false
         }
+      ],
+      "variables": [
+        {
+          "name": "OrderId",
+          "kind": "header",
+          "sets": [
+            {
+              "element": "s",
+              "node": "s",
+              "name": null,
+              "how": "Content Modifier: Create"
+            }
+          ],
+          "reads": [],
+          "notSet": false
+        },
+        {
+          "name": "orderType",
+          "kind": "property",
+          "sets": [],
+          "reads": [
+            {
+              "element": "s",
+              "node": "s",
+              "name": null,
+              "how": "condition"
+            }
+          ],
+          "notSet": true
+        }
       ]
     },
     {
@@ -166,6 +196,22 @@
           "uses": [],
           "unused": true,
           "unresolved": true
+        }
+      ],
+      "variables": [
+        {
+          "name": "SAP_ApplicationID",
+          "kind": "header",
+          "sets": [
+            {
+              "element": "s",
+              "node": "s",
+              "name": null,
+              "how": "x.groovy: setHeader"
+            }
+          ],
+          "reads": [],
+          "notSet": false
         }
       ]
     },
@@ -409,6 +455,35 @@
         ],
         "hidden": 0
       }
+    }
+  ],
+  "variables": [
+    {
+      "query": " ORDER",
+      "expected": [
+        [
+          "A",
+          [
+            "OrderId",
+            "orderType"
+          ]
+        ]
+      ]
+    },
+    {
+      "query": "application",
+      "expected": [
+        [
+          "B",
+          [
+            "SAP_ApplicationID"
+          ]
+        ]
+      ]
+    },
+    {
+      "query": "",
+      "expected": []
     }
   ]
 }

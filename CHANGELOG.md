@@ -11,6 +11,14 @@ of its version.
 - **Where used: parameters that differ between iFlows.** The overview marks a parameter that another imported iFlow
   gives a different value (*differs*, the values in the tooltip), and MCP's `iflow_where_used` returns them as
   `otherValues`. Often intended (one host per partner), so a hint, not a warning.
+- **Where used: headers and properties.** The overview lists, per iFlow, which steps set and read each header and
+  property: Content Modifier rows, `${header.x}` / `${property.x}` in any setting, and the scripts' literal
+  `getHeader`, `setHeader`, `getProperty` and `setProperty` calls (read as text, not run). A name read but set by no
+  step of the iFlow is marked *not set here*; a search also finds these names. MCP: `variables` in
+  `iflow_where_used`.
+- **Where used: links between iFlows.** Each ProcessDirect address and JMS queue, with `{{parameters}}` resolved,
+  shows the iFlows that send there and those that receive from there, or that no imported iFlow is at one end.
+  MCP: `links` in the `iflow_where_used` overview.
 - **Value Mapping checks.** A script run warns when `getMappedValue` matches rows of `platform/value-mappings.json`
   with different values, naming them and the one returned (the first); before, it took the first silently. The
   Platform tab lists such lookups and rows with an empty field below the Value Mapping table.

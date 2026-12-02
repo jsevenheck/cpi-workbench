@@ -784,6 +784,15 @@ fn where_used_searches_the_imported_iflows() {
     let queue = o["uses"].as_array().unwrap().iter().find(|g| g["kind"] == "queue").expect("queues");
     assert_eq!(queue["values"][0], json!({ "value": "ORDERS_IN", "count": 2, "resolved": [] }), "{o}");
     assert_eq!(o["iflows"].as_array().unwrap().len(), 3, "{o}");
+    // The links between iFlows (the shared JMS queue) and the headers and properties per iFlow, as the tab lists them.
+    let jms = o["links"].as_array().unwrap().iter().find(|l| l["address"] == "ORDERS_IN").expect("the queue's link");
+    assert_eq!((jms["adapter"].as_str(), jms["from"][0]["iflow"].as_str(), jms["to"][0]["iflow"].as_str()),
+        (Some("JMS"), Some("Inbound_Files"), Some("Outbound_Orders")), "{o}");
+    let order = o["variables"].as_array().unwrap().iter().find(|i| i["iflow"] == "Order_Replication").expect("variables");
+    assert!(order["variables"].as_array().unwrap().iter().any(|v| v["name"] == "OrderId" && v["kind"] == "header"), "{o}");
+    let found = c.ok("iflow_where_used", json!({ "query": "orderid" }));
+    assert_eq!(found["variables"][0]["iflow"], "Order_Replication", "{found}");
+    assert!(c.ok("iflow_where_used", json!({ "query": "orderid", "kind": "address" })).get("variables").is_none());
     // A {{parameter}} resolves from parameters.prop; a table hit is its matching rows; parameters match by name.
     let sftp = c.ok("iflow_where_used", json!({ "query": "{{SftpHost}}" }));
     assert!(sftp["hits"].as_array().unwrap().iter().any(|h| h["resolved"].as_str().is_some_and(|r| r.contains("sftp.partner.example.com"))), "{sftp}");

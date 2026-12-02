@@ -3,7 +3,7 @@ title: "A script's setProperties leaves a null value out as setProperty does, an
 author: Claude
 date: 2026-11-28
 branch: ccr-28ad8cbd-y1wrjm
-cost: { minutes: 12, tokens: 48716 }
+cost: { minutes: 19, tokens: 133437 }
 id: l-abb70199
 scope: repo
 status: active
@@ -11,6 +11,14 @@ src: agent
 touches:
   - app/src/components/Editor.svelte
   - app/e2e/smoke.mjs
+  - CHANGELOG.md
+  - app/src-tauri/src/mcp/tools.rs
+  - app/src/components/PlatformPanel.svelte
+  - app/src/components/WhereUsedView.svelte
+  - app/src/lib/platform.ts
+  - app/src/lib/whereused.ts
+  - app/tests/platform.test.mts
+  - docs/fidelity.md
 ---
 
 ## Decided
@@ -18,6 +26,8 @@ touches:
 - The null-property warning from a successful Camel Simple evaluation (Router, Filter, Splitter, Converter) goes into the step's diagnostics once, in flowcalls.ts and mcp/flow.rs alike.
 - A user's XSLT output (665,339 lines) showed no syntax colours while the equally large input did. Monaco decides in the TextModel constructor, once and for good, whether a model is too large to tokenize (over 300,000 lines or 20 MB, largeFileOptimizations); such a model also loses folding, sticky scroll and word highlighting. An input pasted into an existing editor is never checked again, which is why the input kept its colours.
 - The one place that creates models (the shared editor component) now creates each model empty and fills it with setValue, which also starts with an empty undo history. Every editor (output, diff, history, compare, files) behaves like the input editors already did.
+- From the iFlowTailor review (plan W12) the owner chose three ideas. Two turned out to exist in part: Where used already flagged parameters *unused* and *no value* (only "differs in other iFlows" was new), and the XSD tab already validates the last XSLT output (*Use XSLT output*; MCP `validate_xsd` with `messageFrom`). The extra button in the XSLT tab was not built: a convenience, which the owner collects rather than builds.
+- An ambiguous Value Mapping lookup now warns in the run instead of taking the first row silently; the file keeps no default mark, so the warning cannot tell an imported default from an accident.
 
 ## Watch out
 - SAP's implementation might throw instead. A tenant probe with `setProperties([a: '1', b: null])` settles it; then adjust the behaviour and the fidelity row.
@@ -32,6 +42,9 @@ In the code: XsltView.svelte outLanguage (only outputMethod `text` gives plainte
 - Typing XML into Monaco in e2e auto-closes tags; paste through a ClipboardEvent instead.
 
 In the code: app/src/components/Editor.svelte newModel(); app/e2e/smoke.mjs step 1c; Monaco textModel.js LARGE_FILE_LINE_COUNT_THRESHOLD.
+- Before proposing a feature from another tool, search the app (Where used, XSD tab, MCP tools) for it; the 0.6.0 review also found several suggestions already done (Jona's learning of 2026-11-17).
+
+In the code: IflowIndex.otherValues; Platform.mappedValue and warnings(); platform.ts valueMappingIssues; XsdView.svelte useXsltOutput.
 
 ## Tried and ruled out
 - A user's screenshot (Windows, dark theme, ~48k-line input, Live on, six runs in History) showed the XSLT output body in plain grey. In browser mode on Chromium the output was coloured in every case tried: light and dark theme, a 48,000-line input with `indent="yes"`, five Live previews in a row, and switching the output method text -> xml -> json -> xml.

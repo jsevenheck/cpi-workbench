@@ -3,7 +3,7 @@ title: "A script's setProperties leaves a null value out as setProperty does, an
 author: Claude
 date: 2026-11-28
 branch: ccr-28ad8cbd-y1wrjm
-cost: { minutes: 30, tokens: 268791 }
+cost: { minutes: 37, tokens: 321943 }
 id: l-abb70199
 scope: repo
 status: active
@@ -31,6 +31,8 @@ touches:
 - Where each header and property is set and read, and the ProcessDirect / JMS links between iFlows, are computed in the engine's where-used index, not in TypeScript with a Rust twin: the tab and the MCP server both read `iflow.index`. Only the search filter by name has a twin (matchingVariables / matching_variables, checked by testdata/whereused-parity).
 - Scripts are read as text with patterns that need the whole name argument to be one literal, so `setHeader("Dyn_" + x, …)` is not listed as `Dyn_`; a test caught that first version.
 - Links match an address or queue exactly after resolving `{{parameters}}` from each iFlow's parameters.prop; case is not folded (unknown whether CPI folds it).
+- `message.getProperties()` returns the exchange's live property map. `setProperties(map)` cleared the exchange first and then copied `map`; with the map from `getProperties()` (get, put, set back, a common script pattern) it copied an empty map and every property was lost. The given map is now copied before clearing. Not verified on a tenant, like the rest of `setProperties` (fidelity row `setProperties`, Assumption).
+- In the PR review, a ProcessDirect address or JMS queue that still holds `{{parameter}}` without a value is marked `unresolved`: two iFlows sharing the placeholder name are not shown as proof of a connection.
 
 ## Watch out
 - SAP's implementation might throw instead. A tenant probe with `setProperties([a: '1', b: null])` settles it; then adjust the behaviour and the fidelity row.
@@ -52,6 +54,9 @@ In the code: IflowIndex.otherValues; Platform.mappedValue and warnings(); platfo
 - XPath `$name` reads (Router, Content Modifier XPath rows) are not listed.
 
 In the code: IflowIndex.variables, endpoints, linkList; IflowVariablesTest with resources/iflow-links; WhereUsedView.svelte varTable, ends.
+- `setHeaders` does not have the problem: Camel's DefaultMessage keeps or copies the given map.
+
+In the code: MessageSupport.setProperties; ScriptRunnerTest.setPropertiesWithTheExchangesOwnMapKeepsItsEntries; IflowIndex.endpoints.
 
 ## Tried and ruled out
 - A user's screenshot (Windows, dark theme, ~48k-line input, Live on, six runs in History) showed the XSLT output body in plain grey. In browser mode on Chromium the output was coloured in every case tried: light and dark theme, a 48,000-line input with `indent="yes"`, five Live previews in a row, and switching the output method text -> xml -> json -> xml.

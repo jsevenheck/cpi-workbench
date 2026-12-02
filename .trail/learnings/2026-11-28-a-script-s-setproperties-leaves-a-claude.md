@@ -3,7 +3,7 @@ title: "A script's setProperties leaves a null value out as setProperty does, an
 author: Claude
 date: 2026-11-28
 branch: ccr-28ad8cbd-y1wrjm
-cost: { minutes: 19, tokens: 133437 }
+cost: { minutes: 30, tokens: 268791 }
 id: l-abb70199
 scope: repo
 status: active
@@ -28,6 +28,9 @@ touches:
 - The one place that creates models (the shared editor component) now creates each model empty and fills it with setValue, which also starts with an empty undo history. Every editor (output, diff, history, compare, files) behaves like the input editors already did.
 - From the iFlowTailor review (plan W12) the owner chose three ideas. Two turned out to exist in part: Where used already flagged parameters *unused* and *no value* (only "differs in other iFlows" was new), and the XSD tab already validates the last XSLT output (*Use XSLT output*; MCP `validate_xsd` with `messageFrom`). The extra button in the XSLT tab was not built: a convenience, which the owner collects rather than builds.
 - An ambiguous Value Mapping lookup now warns in the run instead of taking the first row silently; the file keeps no default mark, so the warning cannot tell an imported default from an accident.
+- Where each header and property is set and read, and the ProcessDirect / JMS links between iFlows, are computed in the engine's where-used index, not in TypeScript with a Rust twin: the tab and the MCP server both read `iflow.index`. Only the search filter by name has a twin (matchingVariables / matching_variables, checked by testdata/whereused-parity).
+- Scripts are read as text with patterns that need the whole name argument to be one literal, so `setHeader("Dyn_" + x, …)` is not listed as `Dyn_`; a test caught that first version.
+- Links match an address or queue exactly after resolving `{{parameters}}` from each iFlow's parameters.prop; case is not folded (unknown whether CPI folds it).
 
 ## Watch out
 - SAP's implementation might throw instead. A tenant probe with `setProperties([a: '1', b: null])` settles it; then adjust the behaviour and the fidelity row.
@@ -45,6 +48,10 @@ In the code: app/src/components/Editor.svelte newModel(); app/e2e/smoke.mjs step
 - Before proposing a feature from another tool, search the app (Where used, XSD tab, MCP tools) for it; the 0.6.0 review also found several suggestions already done (Jona's learning of 2026-11-17).
 
 In the code: IflowIndex.otherValues; Platform.mappedValue and warnings(); platform.ts valueMappingIssues; XsdView.svelte useXsltOutput.
+- The e2e looks for `.wu table.params`; a second table with that class makes the locator ambiguous. The new table is `table.vars`.
+- XPath `$name` reads (Router, Content Modifier XPath rows) are not listed.
+
+In the code: IflowIndex.variables, endpoints, linkList; IflowVariablesTest with resources/iflow-links; WhereUsedView.svelte varTable, ends.
 
 ## Tried and ruled out
 - A user's screenshot (Windows, dark theme, ~48k-line input, Live on, six runs in History) showed the XSLT output body in plain grey. In browser mode on Chromium the output was coloured in every case tried: light and dark theme, a 48,000-line input with `indent="yes"`, five Live previews in a row, and switching the output method text -> xml -> json -> xml.
@@ -52,3 +59,4 @@ In the code: IflowIndex.otherValues; Platform.mappedValue and warnings(); platfo
 - Right after the first run the output is uncoloured for about 300 ms, while Monaco loads and runs the XML tokenizer; that is normal, not the bug.
 - Theme, Live previews, switching the output method and a large output pushed into an existing editor: all stay coloured, so they reproduce nothing. The bug needs the editor to be created with the large text: the first result, a result after an error, or switching the output tab back to Body.
 - monaco.editor.createModel has no creation options, so largeFileOptimizations cannot be turned off per model there.
+- Saying whether headers or properties cross a ProcessDirect call: no source checked yet, so the app only shows the link.

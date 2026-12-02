@@ -51,16 +51,25 @@
     wordBasedSuggestions: 'off',
   };
 
+  // Monaco decides once, when a model is created, whether it is too large to colour (over 300,000 lines or
+  // 20 MB) and then never tokenizes it. Created empty and then filled, every model is coloured whatever its
+  // size, as the input editors already were; setValue starts with an empty undo history.
+  function newModel(text: string) {
+    const m = monaco.editor.createModel('', language);
+    m.setValue(text);
+    return m;
+  }
+
   function create() {
     dispose();
-    model = monaco.editor.createModel(value ?? '', language);
+    model = newModel(value ?? '');
     model.onDidChangeContent(() => {
       if (applying || !model) return;
       value = model.getValue();
       onchange?.(value);
     });
     if (original !== null && original !== undefined) {
-      originalModel = monaco.editor.createModel(original, language);
+      originalModel = newModel(original);
       diff = monaco.editor.createDiffEditor(host, { ...common, readOnly: true, renderSideBySide: true,
         ariaLabel: label, originalEditable: false });
       diff.setModel({ original: originalModel, modified: model });

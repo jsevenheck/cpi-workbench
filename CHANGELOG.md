@@ -16,6 +16,10 @@ of its version.
   result, in the app and through MCP's `run_flow_step`, as it already did for a Content Modifier and a script. The
   Router's result in the app now shows diagnostics.
 - **MCP: `read_file` with `startChar`** now lists a Groovy script's `functions` too.
+- **Syntax colours in large editors.** An output (or a file opened into an editor) with more than 300,000 lines or
+  20 MB was shown without syntax colours, folding or sticky scroll, because Monaco switches them off for a model
+  that is that large when it is created; an input pasted into an open editor kept them. Every editor now keeps them
+  whatever the size.
 - The engines' `--help` lists the header and property type `null`; the Groovy engines' help lists the types at all.
 
 ## [0.8.0] - 2026-11-26

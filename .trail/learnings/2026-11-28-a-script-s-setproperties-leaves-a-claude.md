@@ -3,16 +3,21 @@ title: "A script's setProperties leaves a null value out as setProperty does, an
 author: Claude
 date: 2026-11-28
 branch: ccr-28ad8cbd-y1wrjm
-cost: { minutes: 2, tokens: 3313 }
+cost: { minutes: 12, tokens: 48716 }
 id: l-abb70199
 scope: repo
 status: active
 src: agent
+touches:
+  - app/src/components/Editor.svelte
+  - app/e2e/smoke.mjs
 ---
 
 ## Decided
 - `message.setProperties(map)` with a null value threw a NullPointerException (Camel's property map is a ConcurrentHashMap, `putAll` rejects null). It sets each entry through Camel's `setProperty`, which removes a property set to null, as a single `setProperty(name, null)` already did. fidelity.md labels it as an assumption in its own row, so the flow steps' basis is not lowered.
 - The null-property warning from a successful Camel Simple evaluation (Router, Filter, Splitter, Converter) goes into the step's diagnostics once, in flowcalls.ts and mcp/flow.rs alike.
+- A user's XSLT output (665,339 lines) showed no syntax colours while the equally large input did. Monaco decides in the TextModel constructor, once and for good, whether a model is too large to tokenize (over 300,000 lines or 20 MB, largeFileOptimizations); such a model also loses folding, sticky scroll and word highlighting. An input pasted into an existing editor is never checked again, which is why the input kept its colours.
+- The one place that creates models (the shared editor component) now creates each model empty and fills it with setValue, which also starts with an empty undo history. Every editor (output, diff, history, compare, files) behaves like the input editors already did.
 
 ## Watch out
 - SAP's implementation might throw instead. A tenant probe with `setProperties([a: '1', b: null])` settles it; then adjust the behaviour and the fidelity row.
@@ -23,8 +28,14 @@ In the code: MessageSupport.setProperties; runStep in flowcalls.ts and run_step 
 - The Flow Steps tab shows result bodies as plain `<pre>` on purpose; it was never a Monaco editor.
 
 In the code: XsltView.svelte outLanguage (only outputMethod `text` gives plaintext, `json` gives json); Editor.svelte create() and the setModelLanguage effect. Reproduction: engines with `serve --http 7777 --ui app/dist`, Playwright with colorScheme 'dark', input pasted through the clipboard (insertText of 1 MB is far too slow).
+- A test that only reruns into an open output editor passes without the fix; the e2e check switches Headers -> Body to get a new editor.
+- Typing XML into Monaco in e2e auto-closes tags; paste through a ClipboardEvent instead.
+
+In the code: app/src/components/Editor.svelte newModel(); app/e2e/smoke.mjs step 1c; Monaco textModel.js LARGE_FILE_LINE_COUNT_THRESHOLD.
 
 ## Tried and ruled out
 - A user's screenshot (Windows, dark theme, ~48k-line input, Live on, six runs in History) showed the XSLT output body in plain grey. In browser mode on Chromium the output was coloured in every case tried: light and dark theme, a 48,000-line input with `indent="yes"`, five Live previews in a row, and switching the output method text -> xml -> json -> xml.
 - Monaco's own switch-off for tokenization is far away: 20 MB or 300,000 lines (TextModel.LARGE_FILE_SIZE_THRESHOLD / LARGE_FILE_LINE_COUNT_THRESHOLD).
 - Right after the first run the output is uncoloured for about 300 ms, while Monaco loads and runs the XML tokenizer; that is normal, not the bug.
+- Theme, Live previews, switching the output method and a large output pushed into an existing editor: all stay coloured, so they reproduce nothing. The bug needs the editor to be created with the large text: the first result, a result after an error, or switching the output tab back to Body.
+- monaco.editor.createModel has no creation options, so largeFileOptimizations cannot be turned off per model there.

@@ -46,6 +46,7 @@ public final class Platform {
 
     private final List<Object> apiCalls = new ArrayList<>();
     private final java.util.Set<String> notes = new java.util.LinkedHashSet<>();
+    private final java.util.Set<String> warnings = new java.util.LinkedHashSet<>();
     private final List<Object> mplProperties = new ArrayList<>();
     private final List<Object> mplCustomHeaders = new ArrayList<>();
     private final List<Object> mplAttachments = new ArrayList<>();
@@ -78,6 +79,11 @@ public final class Platform {
         return notes;
     }
 
+    /** Warnings for the run's diagnostics (each once), e.g. a lookup the mock answered by picking one of several rows. */
+    public java.util.Set<String> warnings() {
+        return warnings;
+    }
+
     public void recordCall(String api, String method, Object... args) {
         List<Object> a = new ArrayList<>();
         for (Object o : args) {
@@ -96,13 +102,22 @@ public final class Platform {
 
     public String mappedValue(String sa, String si, String sv, String ta, String ti) {
         recordCall("ValueMappingApi", "getMappedValue", sa, si, sv, ta, ti);
+        List<String> targets = new ArrayList<>();
         for (Map<String, Object> m : valueMappings) {
             if (eq(m, "sourceAgency", sa) && eq(m, "sourceIdentifier", si) && eq(m, "sourceValue", sv)
                     && eq(m, "targetAgency", ta) && eq(m, "targetIdentifier", ti)) {
-                return Json.str(m, "targetValue", null);
+                targets.add(Json.str(m, "targetValue", null));
             }
         }
-        return null;
+        if (targets.stream().distinct().count() > 1) {
+            // SAP: when values repeat, one is the default (S52); the file keeps no mark, the import puts a default first.
+            warnings.add("getMappedValue(" + sa + ", " + si + ", " + sv + ", " + ta + ", " + ti + ") matches "
+                    + targets.size() + " rows of platform/value-mappings.json with different values ("
+                    + String.join(", ", targets.stream().map(String::valueOf).distinct().toList()) + "); the first, "
+                    + targets.get(0) + ", is returned. On a tenant the group marked default answers; an imported "
+                    + "default comes first, otherwise the first row is an assumption (docs/fidelity.md).");
+        }
+        return targets.isEmpty() ? null : targets.get(0);
     }
 
     private static boolean eq(Map<String, Object> m, String key, String value) {

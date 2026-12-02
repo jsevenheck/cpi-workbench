@@ -30,6 +30,8 @@ export interface Parameter {
   uses: ParameterUse[];
   unused: boolean;
   unresolved: boolean;
+  /** Other iFlows that give this name another value (a hint, not an error). */
+  otherValues?: { iflow: string; value: string }[];
 }
 
 export interface IndexedIflow {

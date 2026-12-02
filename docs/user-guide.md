@@ -204,7 +204,8 @@ come with the app; **Save** asks where to keep them, once a project is open. As 
     hold, each with the number of places that use it; a click searches for that value. Files are folded and listed
     by name (the path is the tooltip). Below, **Parameters** lists each iFlow's externalized parameters with value,
     type and description (`parameters.prop`, `parameters.propdef`), where they are used, and marks those that are
-    *unused* or have *no value*. **← Overview** leaves a search; the iFlow picker narrows both views.
+    *unused* or have *no value*, and those another imported iFlow gives a different value (*differs*, the values
+    in the tooltip; often intended, e.g. one host name per partner). **← Overview** leaves a search; the iFlow picker narrows both views.
   * **Search**: type a host, a credential or key alias, a queue, a script file, a `{{parameter}}` or any value; it
     lists every step, adapter and Router route whose settings contain it, grouped by iFlow. A key name (`address`)
     finds that setting everywhere. **Kind** narrows to addresses, credentials, queues, key aliases, files or

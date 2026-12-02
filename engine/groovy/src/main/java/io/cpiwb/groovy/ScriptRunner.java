@@ -556,6 +556,7 @@ public final class ScriptRunner {
             result.with("failedPhase", failedPhase);
         }
         platform.notes().forEach(n -> diags.add(Diagnostic.info(n)));
+        platform.warnings().forEach(w -> diags.add(Diagnostic.warning(w)));
         // Last, so a compile or runtime error stays the first diagnostic.
         Diagnostic java = javaVersion(Runtime.version().feature());
         if (java != null) {

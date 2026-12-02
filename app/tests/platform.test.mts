@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { attachmentInput, attachmentRows, newPlatformRow, parsePlatformFile, partnerExtras, platformDoc, platformFileText, platformRows,
-  platformRunData, integerDigits, PLATFORM_FILES, PLATFORM_KEYS, soapHeaderInput, soapHeaderRows } from '../src/lib/platform.ts';
+  platformRunData, integerDigits, PLATFORM_FILES, PLATFORM_KEYS, soapHeaderInput, soapHeaderRows, valueMappingIssues } from '../src/lib/platform.ts';
 
 const project = new URL('../../testdata/regression-project/', import.meta.url);
 
@@ -110,4 +110,14 @@ test('attachments and SOAP headers: a case\'s entries as rows and back as a run\
   const soap = soapHeaderRows([{ name: '{urn:ns}Local', value: '<Local xmlns="urn:ns"/>', mustUnderstand: true }]);
   soap.push({ name: '', value: '', mustUnderstand: false, actor: '' });
   assert.deepEqual(soapHeaderInput(soap), [{ name: '{urn:ns}Local', mustUnderstand: true, value: '<Local xmlns="urn:ns"/>' }]);
+});
+
+test('value mapping issues: several values for one lookup, empty fields; the same value twice is fine', () => {
+  const row = (sourceValue: string, targetValue: string) => ({ sourceAgency: 'S4', sourceIdentifier: 'Plant', sourceValue,
+    targetAgency: 'Shop', targetIdentifier: 'Warehouse', targetValue, rest: {} });
+  assert.deepEqual(valueMappingIssues([row('1000', 'WH-A'), row('1000', 'WH-A'), row('2000', 'WH-B')]), []);
+  assert.deepEqual(valueMappingIssues([row('1000', 'WH-A'), row('1000', 'WH-B'), row(' ', 'WH-C')]), [
+    'Row 3 has no source value.',
+    'S4 / Plant = 1000 → Shop / Warehouse has 2 values (WH-A, WH-B); runs take the first.',
+  ]);
 });

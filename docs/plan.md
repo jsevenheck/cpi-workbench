@@ -506,6 +506,29 @@ The diagram uses hand-written SVG rather than bpmn-js (its licence keeps a visib
 The MCP tool `iflow_diagram` returns the same outline as text (`mcp/iflowmodel.rs`, `testdata/iflowmodel-parity`).
 Usage: [iFlow import](user-guide.md#iflow-import).
 
+**W12. Checks on imported data (review of iFlowTailor, 2026-12-02).** *The feature page of iFlowTailor (S56), a
+browser extension next to the iFlow editor, was read; the extension was not installed.* Most of its features read
+the tenant (monitoring, traces, deploy, Event Mesh, alerts) and are out of scope (§1). Ideas that work offline on
+what the app already imports, by stage:
+
+* **Taken:** in the Where used overview, a parameter another iFlow gives a different value (*unused* and *no
+  value* existed already); Value Mapping checks: a run warns when a lookup matches rows with different values,
+  and the Platform table lists such lookups and rows with an empty field.
+* **Existed already:** validating an XSLT output against an XSD (the XSD tab's *Use XSLT output*, MCP
+  `validate_xsd` with `messageFrom`). A button for it in the XSLT tab would only save a tab switch.
+* **Next candidates:** where a header or property is set and where it is read across Content Modifiers, Router
+  and Filter conditions and scripts, flagging "read but never set" (scripts read as text, so a heuristic); which
+  iFlow calls which through a ProcessDirect address or JMS queue in a package; more rules in the Groovy
+  migration lint (Groovy 2.4 → 4, Java 8 → 21), each with a source.
+* **Open, previously not taken:** a Markdown document per iFlow and a diff of two exports of one iFlow (the 0.6.0
+  review left out an architecture document generator and schema / contract diffs, §10.6); review rules for
+  iFlows (a governance lint was not taken, see below); generated Spock / JUnit tests for scripts against the
+  clean-room API (test cases are internal, §10.6); a read-only view of Message Mappings (`.mmap` is
+  undocumented); Groovy snippets (own content only).
+* **Not taken:** running a message through a whole iFlow (a chain of steps, see below), an in-app debugger or
+  variable inspector, masking secrets (passwords in configurations stay visible, the owner's decision), everything
+  that needs the tenant, AI inside the app, the EDI workbench, the OData explorer, the SAML tracer, training.
+
 #### Not taken over
 
 | What | Seen in | Why not |
@@ -681,3 +704,6 @@ writes, SUPPRESS in a mapping function's input).
   `.iflw` files of SAP/apibusinesshub-integration-recipes and 59 from community repositories on GitHub (among
   them alee536/CPI-iFlows and nesun3/sap-cloud-integration-artifacts), with their `parameters.prop` and
   `parameters.propdef`. No code taken.
+- S56 iFlowTailor feature page, read on 2026-12-02 (https://iflowtailor.com/funktionen): a commercial browser
+  extension for the iFlow editor (Community, Pro, Partner, Team, Enterprise editions). Only the page was read;
+  nothing was installed. No code taken.

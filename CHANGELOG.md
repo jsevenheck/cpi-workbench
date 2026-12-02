@@ -6,6 +6,15 @@ of its version.
 
 ## [Unreleased]
 
+### Added
+
+- **Where used: parameters that differ between iFlows.** The overview marks a parameter that another imported iFlow
+  gives a different value (*differs*, the values in the tooltip), and MCP's `iflow_where_used` returns them as
+  `otherValues`. Often intended (one host per partner), so a hint, not a warning.
+- **Value Mapping checks.** A script run warns when `getMappedValue` matches rows of `platform/value-mappings.json`
+  with different values, naming them and the one returned (the first); before, it took the first silently. The
+  Platform tab lists such lookups and rows with an empty field below the Value Mapping table.
+
 ### Fixed
 
 - **Groovy: `setProperties` with a `null` value.** `message.setProperties(map)` failed with a

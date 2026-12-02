@@ -563,6 +563,26 @@ class ScriptRunnerTest {
         assertTrue(Json.write(r).contains("Properties with the value null are left out: gone."), () -> Json.write(r));
     }
 
+    /** A lookup that matches rows with different values returns the first and says so: never silently. */
+    @Test
+    void anAmbiguousValueMappingLookupWarns() throws Exception {
+        java.util.function.Function<String, Map<String, Object>> row = target -> Json.o().with("sourceAgency", "S4")
+                .with("sourceIdentifier", "Plant").with("sourceValue", "1000").with("targetAgency", "Shop")
+                .with("targetIdentifier", "Warehouse").with("targetValue", target);
+        String s = "import com.sap.it.api.ITApiFactory\nimport com.sap.it.api.mapping.ValueMappingApi\n"
+                + "def processData(m) { m.setProperty('wh', ITApiFactory.getApi(ValueMappingApi.class, null)"
+                + ".getMappedValue('S4', 'Plant', '1000', 'Shop', 'Warehouse')); m }";
+        Map<String, Object> r = run(s, in("", List.of(), List.of()),
+                Json.o().with("platform", Json.o().with("valueMappings", List.of(row.apply("WH-A"), row.apply("WH-B")))));
+        assertTrue(Json.bool(r, "ok", false), () -> Json.write(r));
+        assertEquals("WH-A", entry(r, "properties", "wh").get("value"));
+        assertTrue(Json.write(r).contains("matches 2 rows of platform/value-mappings.json with different values (WH-A, WH-B)"),
+                () -> Json.write(r));
+        Map<String, Object> same = run(s, in("", List.of(), List.of()),
+                Json.o().with("platform", Json.o().with("valueMappings", List.of(row.apply("WH-A"), row.apply("WH-A")))));
+        assertFalse(Json.write(same).contains("matches 2 rows"), "the same value twice is no ambiguity");
+    }
+
     /** setProperties with a null value leaves that entry out, as setProperty(name, null) does, instead of throwing an NPE. */
     @Test
     void setPropertiesLeavesANullValueOut() throws Exception {

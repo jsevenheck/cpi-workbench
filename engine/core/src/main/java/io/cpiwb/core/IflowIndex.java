@@ -96,7 +96,43 @@ public final class IflowIndex {
             out.add(Json.o().with("iflow", e.iflow).with("name", e.name).with("file", e.file).with("error", error)
                     .with("entries", e.entries).with("parameters", parameters));
         }
+        otherValues(out);
         return Json.o().with("iflows", out);
+    }
+
+    /**
+     * A parameter whose name another iFlow gives a different value gets {@code otherValues}: those iFlows and their
+     * values. A hint for a package's iFlows, not an error: iFlows may use one name for different things.
+     */
+    @SuppressWarnings("unchecked")
+    static void otherValues(List<Object> iflows) {
+        Map<String, Map<String, String>> byName = new TreeMap<>(); // name -> iFlow -> value
+        for (Object i : iflows) {
+            Map<String, Object> iflow = (Map<String, Object>) i;
+            for (Object p : (List<Object>) iflow.get("parameters")) {
+                Object value = ((Map<String, Object>) p).get("value");
+                if (value != null) {
+                    byName.computeIfAbsent((String) ((Map<String, Object>) p).get("name"), k -> new TreeMap<>())
+                            .put((String) iflow.get("iflow"), (String) value);
+                }
+            }
+        }
+        for (Object i : iflows) {
+            Map<String, Object> iflow = (Map<String, Object>) i;
+            for (Object p : (List<Object>) iflow.get("parameters")) {
+                Map<String, Object> param = (Map<String, Object>) p;
+                Object value = param.get("value");
+                List<Object> others = new ArrayList<>();
+                byName.getOrDefault((String) param.get("name"), Map.of()).forEach((other, v) -> {
+                    if (!other.equals(iflow.get("iflow")) && !v.equals(value)) {
+                        others.add(Json.o().with("iflow", other).with("value", v));
+                    }
+                });
+                if (value != null && !others.isEmpty()) {
+                    param.put("otherValues", others);
+                }
+            }
+        }
     }
 
     /**

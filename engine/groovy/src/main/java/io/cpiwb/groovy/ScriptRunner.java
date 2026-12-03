@@ -691,25 +691,55 @@ public final class ScriptRunner {
     private static final java.util.regex.Pattern V1_ONLY_METHOD = java.util.regex.Pattern.compile(
             "\\.(getAttachmentWrapperObjects|setAttachmentWrapperObjects)\\s*\\(");
 
+    /**
+     * Names Groovy 3 moved out of split packages and Groovy 4 removed under the old name (Groovy 3.0 release notes,
+     * "Split package changes"; 4.0, "Legacy package removal"); a 2.x tenant has no groovy.util.XmlSlurper (F50).
+     */
+    private static final java.util.regex.Pattern MOVED_NAME = java.util.regex.Pattern.compile(
+            "\\b(groovy\\.util\\.(?:XmlSlurper|XmlParser|XmlNodePrinter|slurpersupport\\.(?:\\w+|\\*))|groovy\\.xml\\.QName)(?!\\w)");
+
+    /** The name Groovy 4 has for a name {@link #MOVED_NAME} matched. */
+    private static String movedTo(String old) {
+        if (old.equals("groovy.xml.QName")) {
+            return "groovy.namespace.QName";
+        }
+        return old.startsWith("groovy.util.slurpersupport.") ? "groovy.xml." + old.substring("groovy.util.".length())
+                : "groovy.xml." + old.substring(old.lastIndexOf('.') + 1);
+    }
+
     private static void lint(String source, String apiVersion, List<Diagnostic> diags) {
         String[] lines = source.split("\n", -1);
         boolean xmlImport = source.contains("import groovy.xml.");
         boolean movedClassReported = false;
+        java.util.Set<String> movedReported = new java.util.HashSet<>();
         for (int i = 0; i < lines.length; i++) {
             String l = lines[i].trim();
             if (l.startsWith("import ") && l.replace(";", "").endsWith(".*")) {
                 diags.add(new Diagnostic(Diagnostic.Severity.INFO, "Wildcard import: SAP recommends explicit imports "
                         + "for Groovy Script 2.x compatibility.", "lint", null, i + 1, 1));
             }
-            if (l.startsWith("//") || l.startsWith("*") || l.startsWith("import ")) {
+            if (l.startsWith("//") || l.startsWith("*")) {
+                continue;
+            }
+            // An old name, imported or written in full: Groovy 2.4 has only it, Groovy 4 only the new one.
+            java.util.regex.Matcher old = MOVED_NAME.matcher(l);
+            while ("v1".equals(apiVersion) && old.find()) {
+                if (movedReported.add(old.group(1))) {
+                    diags.add(new Diagnostic(Diagnostic.Severity.INFO, old.group(1) + " is gone in Groovy Script 2.x "
+                            + "(Groovy 4), which has it as " + movedTo(old.group(1)) + ". Groovy 2.4 of 1.x has only the old "
+                            + "name, so change it when you upgrade the step.", "lint", null, i + 1, 1));
+                }
+            }
+            if (l.startsWith("import ")) {
                 continue;
             }
             java.util.regex.Matcher m = MOVED_XML_CLASS.matcher(l);
-            if ("v1".equals(apiVersion) && !xmlImport && !movedClassReported && m.find()) {
+            if ("v1".equals(apiVersion) && !xmlImport && movedReported.isEmpty() && !movedClassReported && m.find()) {
                 String cls = m.group(1);
-                diags.add(new Diagnostic(Diagnostic.Severity.INFO, cls + " comes from groovy.util here. Groovy Script 2.x "
-                        + "(Groovy 4) only has it in groovy.xml: add 'import groovy.xml." + ("GPathResult".equals(cls)
-                        ? "slurpersupport." : "") + cls + "' before upgrading the step.", "lint", null, i + 1, 1));
+                diags.add(new Diagnostic(Diagnostic.Severity.INFO, cls + " is groovy.util." + ("GPathResult".equals(cls)
+                        ? "slurpersupport." : "") + cls + " here, a default import of Groovy 2.4. Groovy Script 2.x (Groovy 4) "
+                        + "has it only in groovy.xml: when you upgrade the step, add 'import groovy.xml." + ("GPathResult".equals(cls)
+                        ? "slurpersupport." : "") + cls + "' (Groovy 2.4 of 1.x does not have that name).", "lint", null, i + 1, 1));
                 movedClassReported = true;
             }
             java.util.regex.Matcher v = V1_ONLY_METHOD.matcher(l);
@@ -719,6 +749,118 @@ public final class ScriptRunner {
                         "lint", null, i + 1, 1));
             }
         }
+        if ("v1".equals(apiVersion)) {
+            for (int line : defaultBeforeCase(source)) {
+                diags.add(new Diagnostic(Diagnostic.Severity.INFO, "A switch's default is not its last branch. Groovy "
+                        + "Script 2.x (Groovy 3 and later) refuses that: \"a default branch must only appear as the last branch "
+                        + "of a switch\". Move default to the end when you upgrade the step.", "lint", null, line, 1));
+            }
+        }
+    }
+
+    private static final java.util.regex.Pattern SWITCH = java.util.regex.Pattern.compile("\\bswitch\\s*\\(");
+    private static final java.util.regex.Pattern BRANCH = java.util.regex.Pattern.compile("\\b(default\\s*:|case\\b)");
+
+    /**
+     * The lines of a switch's {@code default} that a {@code case} of the same switch follows. Read from the text
+     * with strings and comments blanked (a heuristic, nothing is compiled); branches of nested brackets are not the switch's.
+     */
+    static List<Integer> defaultBeforeCase(String source) {
+        String code = blankStringsAndComments(source);
+        List<Integer> out = new ArrayList<>();
+        java.util.regex.Matcher sw = SWITCH.matcher(code);
+        while (sw.find()) {
+            int open = code.indexOf('{', closing(code, sw.end() - 1));
+            if (open < 0) {
+                continue;
+            }
+            int end = closing(code, open);
+            int defaultAt = -1;
+            int depth = 0;
+            for (int i = open + 1; i < end; i++) {
+                char c = code.charAt(i);
+                if (c == '{' || c == '(' || c == '[') {
+                    depth++;
+                } else if (c == '}' || c == ')' || c == ']') {
+                    depth--;
+                } else if (depth == 0 && Character.isLetter(c) && (i == 0 || !Character.isJavaIdentifierPart(code.charAt(i - 1)))) {
+                    java.util.regex.Matcher b = BRANCH.matcher(code).region(i, end);
+                    if (b.lookingAt()) {
+                        if (b.group(1).startsWith("default")) {
+                            defaultAt = i;
+                        } else if (defaultAt >= 0) {
+                            out.add(lineOf(code, defaultAt));
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        return out;
+    }
+
+    /** The index of the bracket that closes the one at {@code open}, or the text's end. */
+    private static int closing(String code, int open) {
+        int depth = 0;
+        for (int i = open; i < code.length(); i++) {
+            char c = code.charAt(i);
+            if (c == '{' || c == '(' || c == '[') {
+                depth++;
+            } else if ((c == '}' || c == ')' || c == ']') && --depth == 0) {
+                return i;
+            }
+        }
+        return code.length();
+    }
+
+    private static int lineOf(String text, int index) {
+        int line = 1;
+        for (int i = 0; i < index; i++) {
+            if (text.charAt(i) == '\n') {
+                line++;
+            }
+        }
+        return line;
+    }
+
+    /**
+     * The source with the contents of comments and of quoted strings (single, double, triple) replaced by spaces,
+     * line breaks kept. Slashy strings are left as they are.
+     */
+    static String blankStringsAndComments(String s) {
+        StringBuilder out = new StringBuilder(s);
+        int i = 0;
+        while (i < s.length()) {
+            if (s.startsWith("//", i)) {
+                int e = s.indexOf('\n', i);
+                i = blank(out, i, e < 0 ? s.length() : e);
+            } else if (s.startsWith("/*", i)) {
+                int e = s.indexOf("*/", i + 2);
+                i = blank(out, i, e < 0 ? s.length() : e + 2);
+            } else if (s.startsWith("\"\"\"", i) || s.startsWith("'''", i)) {
+                int e = s.indexOf(s.substring(i, i + 3), i + 3);
+                i = blank(out, i, e < 0 ? s.length() : e + 3);
+            } else if (s.charAt(i) == '"' || s.charAt(i) == '\'') {
+                char q = s.charAt(i);
+                int e = i + 1;
+                while (e < s.length() && s.charAt(e) != q && s.charAt(e) != '\n') {
+                    e += s.charAt(e) == '\\' ? 2 : 1;
+                }
+                i = blank(out, i, Math.min(e + 1, s.length()));
+            } else {
+                i++;
+            }
+        }
+        return out.toString();
+    }
+
+    private static int blank(StringBuilder out, int from, int to) {
+        for (int i = from; i < to; i++) {
+            if (out.charAt(i) != '\n') {
+                out.setCharAt(i, ' ');
+            }
+        }
+        return to;
     }
 
     private static String movedClassHint(String message, String apiVersion) {
@@ -729,6 +871,10 @@ public final class ScriptRunner {
         if ("v1".equals(apiVersion) && java.util.regex.Pattern.compile("unable to resolve class groovy\\.xml\\.(slurpersupport\\.)?"
                 + "(XmlSlurper|XmlParser|XmlNodePrinter|GPathResult)\\b").matcher(msg).find()) {
             return " (Groovy 2.4 has it in groovy.util; groovy.xml has it from Groovy 3 on, so in Groovy Script 2.x)";
+        }
+        java.util.regex.Matcher old = java.util.regex.Pattern.compile("unable to resolve class " + MOVED_NAME.pattern()).matcher(msg);
+        if (old.find()) {
+            return " (Groovy 4 has it as " + movedTo(old.group(1)) + ")";
         }
         java.util.regex.Matcher m = java.util.regex.Pattern.compile("unable to resolve class (XmlSlurper|XmlParser|XmlNodePrinter|GPathResult)\\b")
                 .matcher(msg);

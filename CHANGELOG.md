@@ -22,8 +22,17 @@ of its version.
 - **Value Mapping checks.** A script run warns when `getMappedValue` matches rows of `platform/value-mappings.json`
   with different values, naming them and the one returned (the first); before, it took the first silently. The
   Platform tab lists such lookups and rows with an empty field below the Value Mapping table.
+- **Groovy migration lint: more of Groovy 4's changes.** On 1.x, the lint names `groovy.util.XmlSlurper`,
+  `XmlParser`, `XmlNodePrinter`, `groovy.util.slurpersupport.*` and `groovy.xml.QName` also when imported or written in
+  full, with the name Groovy 4 has, and a `switch` whose `default` is not the last branch (Groovy 3 and later refuse
+  it). On 2.x, the compile error for one of the old names says the new one. Sources: the Groovy 3.0 and 4.0 release
+  notes.
 
 ### Fixed
+
+- **Groovy migration lint: when to change an XML import.** The hint for `XmlSlurper` without an import said to add
+  `import groovy.xml.XmlSlurper` before upgrading the step; Groovy 2.4 of 1.x has no such name, so it now says to add
+  it when upgrading.
 
 - **Groovy: `setProperties` with a `null` value.** `message.setProperties(map)` failed with a
   `NullPointerException` when the map held a `null` value; it now leaves that entry out, as `setProperty(name, null)`

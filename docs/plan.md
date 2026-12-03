@@ -255,7 +255,13 @@ runs within 100 ms (1 MB input for XSLT). Re-measure before claiming those budge
 **Platform APIs** (`ITApiFactory`): mocks fed from `platform/` files in the project (credentials, value mappings, partner directory, keystore, number ranges; [project files](project-files.md)). Other services raise `InvalidContextException`, as SAP's Javadoc says (F27).
 
 ### 6.4 Linting
-v1 imports in a v2 profile; Groovy 2→4 breaking changes (e.g. `groovy.util.XmlSlurper` → `groovy.xml.XmlSlurper`); wildcard imports (discouraged by SAP's upgrade guidance, S3). *Compare* runs a script on 1.x and 2.x side by side.
+v1 imports in a v2 profile; Groovy 2→4 breaking changes from the Groovy release notes (S57): the split-package
+moves (`groovy.util.XmlSlurper` → `groovy.xml.XmlSlurper`, `groovy.util.slurpersupport` → `groovy.xml.slurpersupport`,
+`groovy.xml.QName` → `groovy.namespace.QName`; a 2.x tenant lacks `groovy.util.XmlSlurper`, F50) and a `switch`
+default that is not the last branch; wildcard imports (discouraged by SAP's upgrade guidance, S3). Other changes
+the notes list (`intersect` with a closure, `-0.0`, JavaBean naming edge cases, private fields in closures) cannot
+be told from the text reliably and are not linted; `Date.format` needs no hint, as a 2.x tenant has groovy-dateutil
+(F50). *Compare* runs a script on 1.x and 2.x side by side.
 
 ---
 
@@ -520,8 +526,9 @@ what the app already imports, by stage:
   Simple references in any setting, the scripts' literal `getHeader` / `setHeader` / `getProperty` / `setProperty`
   calls, read as text), with "not set here"; which iFlow sends to which through a ProcessDirect address or JMS
   queue, matched exactly after resolving parameters. Both are computed by `IflowIndex` for the tab and MCP alike.
-* **Next candidates:** more rules in the Groovy migration lint (Groovy 2.4 → 4, Java 8 → 21), each with a source;
-  names an XPath reads as `$name`; whether headers and properties cross a ProcessDirect call (needs SAP's
+* **Taken in a third step:** Groovy migration lint rules from the Groovy 3.0 and 4.0 release notes (§6.4). Java
+  8 → 21 rules were dropped: 1.x and 2.x both run on Java 21 (F48), so they are no difference between the steps.
+* **Next candidates:** names an XPath reads as `$name`; whether headers and properties cross a ProcessDirect call (needs SAP's
   documentation or a probe before the app says so).
 * **Open, previously not taken:** a Markdown document per iFlow and a diff of two exports of one iFlow (the 0.6.0
   review left out an architecture document generator and schema / contract diffs, §10.6); review rules for
@@ -710,3 +717,6 @@ writes, SUPPRESS in a mapping function's input).
 - S56 iFlowTailor feature page, read on 2026-12-02 (https://iflowtailor.com/funktionen): a commercial browser
   extension for the iFlow editor (Community, Pro, Partner, Team, Enterprise editions). Only the page was read;
   nothing was installed. No code taken.
+- S57 Apache Groovy release notes for 3.0 ("Split package changes", "Other breaking changes": a switch's default
+  must be the last branch) and 4.0 ("Legacy package removal"), read on 2026-12-03 from the groovy-website
+  repository (`site/src/site/releasenotes/groovy-3.0.adoc`, `groovy-4.0.adoc`; groovy-lang.org answered 503).

@@ -487,6 +487,52 @@ class ScriptRunnerTest {
         assertEquals("true", entry(r, "properties", "isCamel").get("value"));
     }
 
+    /**
+     * Names Groovy 4 no longer has (Groovy 3.0 and 4.0 release notes): on 1.x a hint per old name with the new one, also
+     * for an import or a full name; on 2.x the compile error names the new one.
+     */
+    @Test
+    void movedNamesImportedOrWrittenInFull() throws Exception {
+        String s = IMPORT + "import groovy.util.XmlSlurper\nimport groovy.util.slurpersupport.GPathResult\n"
+                + "def Message processData(Message message) {\n"
+                + "  GPathResult r = new XmlSlurper().parseText('<a/>')\n"
+                + "  message.setProperty('q', new groovy.xml.QName('urn:x', 'a').localPart)\n"
+                + "  return message\n}";
+        Map<String, Object> r = run(s, in("", List.of(), List.of()), null);
+        String json = Json.write(r);
+        if (V2) {
+            assertFalse(Json.bool(r, "ok", true), json);
+            assertTrue(json.contains("unable to resolve class groovy.util.XmlSlurper") && json.contains("(Groovy 4 has it as groovy.xml.XmlSlurper)"), json);
+        } else {
+            assertTrue(Json.bool(r, "ok", false), json);
+            assertTrue(json.contains("groovy.util.XmlSlurper is gone in Groovy Script 2.x (Groovy 4), which has it as groovy.xml.XmlSlurper"), json);
+            assertTrue(json.contains("which has it as groovy.xml.slurpersupport.GPathResult"), json);
+            assertTrue(json.contains("groovy.xml.QName is gone in Groovy Script 2.x (Groovy 4), which has it as groovy.namespace.QName"), json);
+            assertFalse(json.contains("a default import of Groovy 2.4"), "no second hint for an imported class: " + json);
+        }
+    }
+
+    /** default before a case: Groovy 3 and later refuse it, so 1.x hints; strings, comments and nested brackets do not count. */
+    @Test
+    void aDefaultBeforeACaseIsFound() throws Exception {
+        assertEquals(List.of(2), ScriptRunner.defaultBeforeCase("switch (x) {\n  default: y = 1; break\n  case 1: y = 2\n}"));
+        assertEquals(List.of(), ScriptRunner.defaultBeforeCase("switch (x) {\n  case 1: y = 2; break\n  default: y = 1\n}"));
+        assertEquals(List.of(), ScriptRunner.defaultBeforeCase("switch (x) {\n  case 1: m = [default: 1]; s = 'default: case 2'\n"
+                + "  // default: then case\n  default: y = 1\n}"));
+        // A nested switch is judged on its own.
+        assertEquals(List.of(3), ScriptRunner.defaultBeforeCase("switch (a) {\n  case 1:\n    switch (b) { default: x = 1; case 2: x = 2 }\n"
+                + "  default: y = 1\n}"));
+        Map<String, Object> r = run(IMPORT + "def Message processData(Message message) {\n  switch (1) {\n    default: break\n"
+                + "    case 1: break\n  }\n  return message\n}", in("", List.of(), List.of()), null);
+        String json = Json.write(r);
+        if (V2) {
+            assertTrue(json.contains("a default branch must only appear as the last branch"), json);
+        } else {
+            assertTrue(Json.bool(r, "ok", false), json);
+            assertTrue(json.contains("A switch's default is not its last branch"), json);
+        }
+    }
+
     @Test
     void migrationHintsBetweenScriptVersions() throws Exception {
         String s = IMPORT + "def Message processData(Message message) {\n"
@@ -499,7 +545,7 @@ class ScriptRunnerTest {
             assertTrue(json.contains("add 'import groovy.xml.XmlSlurper'"), json);
         } else {
             assertTrue(Json.bool(r, "ok", false), json);
-            assertTrue(json.contains("Groovy Script 2.x (Groovy 4) only has it in groovy.xml"), json);
+            assertTrue(json.contains("has it only in groovy.xml: when you upgrade the step, add 'import groovy.xml.XmlSlurper'"), json);
         }
         if (V2) {
             String v1Only = IMPORT + "def Message processData(Message message) {\n"

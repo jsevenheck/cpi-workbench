@@ -259,8 +259,16 @@ come with the app; **Save** asks where to keep them, once a project is open. As 
   ([Fidelity](fidelity.md)).
 * **Lint** shows hints about what breaks when a script moves from 1.x to 2.x:
   * `XmlSlurper` or `XmlParser` used without a `groovy.xml` import,
+  * names Groovy 4 no longer has, imported or written in full: `groovy.util.XmlSlurper`, `XmlParser`,
+    `XmlNodePrinter`, `groovy.util.slurpersupport.*` (now in `groovy.xml`) and `groovy.xml.QName` (now
+    `groovy.namespace.QName`); Groovy 2.4 of 1.x has only the old names, so change them with the upgrade,
+  * a `switch` whose `default` is not its last branch, which Groovy 3 and later refuse,
   * Script API v1 imports or v1-only methods in a 2.x step,
   * wildcard imports.
+
+  On 2.x, the compile error for one of the old names says what Groovy 4 calls it. Scripts are read as text for
+  these hints; nothing is compiled for them. 1.x and 2.x both run on Java 21 (F48), so Java version changes are
+  not a difference between them and are not linted.
 
 **✕** closes the project in the engines too, so runs no longer see its files or `platform/` data.
 

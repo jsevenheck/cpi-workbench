@@ -104,6 +104,31 @@ export interface ValueMappingRow {
 }
 const VM_FIELDS = ['sourceAgency', 'sourceIdentifier', 'sourceValue', 'targetAgency', 'targetIdentifier', 'targetValue'] as const;
 
+/**
+ * What a lookup in the table cannot answer plainly: a source value with several different targets for one target
+ * pair (a run takes the first row and warns; on a tenant the group marked default answers, S52), and rows with an
+ * empty field. Checks of the table, not of a tenant.
+ */
+export function valueMappingIssues(rows: ValueMappingRow[]): string[] {
+  const issues: string[] = [];
+  const targets = new Map<string, string[]>();
+  rows.forEach((r, i) => {
+    const empty = VM_FIELDS.filter((f) => !r[f].trim());
+    if (empty.length) issues.push(`Row ${i + 1} has no ${empty.map((f) => VM_LABELS[f]).join(', ')}.`);
+    const key = `${r.sourceAgency} / ${r.sourceIdentifier} = ${r.sourceValue} → ${r.targetAgency} / ${r.targetIdentifier}`;
+    const list = targets.get(key) ?? [];
+    if (!list.includes(r.targetValue)) list.push(r.targetValue);
+    targets.set(key, list);
+  });
+  for (const [key, list] of targets) {
+    if (list.length > 1) issues.push(`${key} has ${list.length} values (${list.join(', ')}); runs take the first.`);
+  }
+  return issues;
+}
+const VM_LABELS: Record<(typeof VM_FIELDS)[number], string> = { sourceAgency: 'source agency', sourceIdentifier:
+  'source identifier', sourceValue: 'source value', targetAgency: 'target agency', targetIdentifier: 'target identifier',
+  targetValue: 'target value' };
+
 function valueMappingRows(doc: unknown): ValueMappingRow[] {
   if (doc === undefined || doc === null) return [];
   if (!Array.isArray(doc)) throw new Error('expected a list of value mappings: [ { "sourceAgency": …, "targetValue": … } ]');

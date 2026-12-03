@@ -1,7 +1,7 @@
 <script lang="ts">
   import RowTable from './RowTable.svelte';
   import { app, groovy, platform, platformDirty, platformSectionDoc, savePlatform, loadPlatform, openFile, confirm } from '../lib/store.svelte';
-  import { newPlatformRow, partnerExtras, PLATFORM_FILES, PLATFORM_KEYS, type PlatformKey } from '../lib/platform';
+  import { newPlatformRow, partnerExtras, PLATFORM_FILES, PLATFORM_KEYS, valueMappingIssues, type PlatformKey } from '../lib/platform';
 
   /**
    * The mocked platform data a script reads through ITApiFactory, as tables over the project's platform/*.json
@@ -11,6 +11,7 @@
     onchange?: () => void;
   }
   let { onchange }: Props = $props();
+  let vmIssues = $derived(valueMappingIssues(platform.valueMappings.rows));
 
   const SECTIONS: { key: PlatformKey; title: string; api: string; add: string; empty: string }[] = [
     { key: 'valueMappings', title: 'Value mappings', api: 'ValueMappingApi.getMappedValue', add: '+ Value mapping',
@@ -65,6 +66,13 @@
               { field: 'sourceAgency', label: 'Source agency' }, { field: 'sourceIdentifier', label: 'Source identifier' }, { field: 'sourceValue', label: 'Source value' },
               { field: 'targetAgency', label: 'Target agency' }, { field: 'targetIdentifier', label: 'Target identifier' }, { field: 'targetValue', label: 'Target value' },
             ]} />
+          {#if vmIssues.length}
+            <ul class="issues" aria-label="Value mapping checks">
+              {#each vmIssues as issue}<li>{issue}</li>{/each}
+            </ul>
+            <p class="note">On a tenant the group marked default answers a value with several targets (SAP Help); an
+              imported default comes first in this table.</p>
+          {/if}
         {:else if s.key === 'credentials'}
           <RowTable bind:rows={platform.credentials.rows} newRow={() => newPlatformRow('credentials')} addLabel={s.add} emptyText={s.empty} {onchange}
             columns={[{ field: 'alias', label: 'Alias' }, { field: 'username', label: 'User' }, { field: 'password', label: 'Password' }]} />
@@ -115,6 +123,7 @@
   .dirty { color: var(--accent); margin-left: 4px; }
   .hint, .note { margin: 0; font-size: 11px; color: var(--muted); }
   .err { margin: 0; font-size: 11px; color: var(--err); }
+  .issues { margin: 0; padding-left: 16px; font-size: 11px; color: var(--warn); }
   .link { border: none; background: none; padding: 0; white-space: nowrap; font-size: 11px; color: var(--accent); text-decoration: underline; cursor: pointer; }
   .reload { align-self: flex-start; }
 </style>

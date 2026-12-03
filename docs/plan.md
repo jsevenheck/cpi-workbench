@@ -255,7 +255,13 @@ runs within 100 ms (1 MB input for XSLT). Re-measure before claiming those budge
 **Platform APIs** (`ITApiFactory`): mocks fed from `platform/` files in the project (credentials, value mappings, partner directory, keystore, number ranges; [project files](project-files.md)). Other services raise `InvalidContextException`, as SAP's Javadoc says (F27).
 
 ### 6.4 Linting
-v1 imports in a v2 profile; Groovy 2→4 breaking changes (e.g. `groovy.util.XmlSlurper` → `groovy.xml.XmlSlurper`); wildcard imports (discouraged by SAP's upgrade guidance, S3). *Compare* runs a script on 1.x and 2.x side by side.
+v1 imports in a v2 profile; Groovy 2→4 breaking changes from the Groovy release notes (S57): the split-package
+moves (`groovy.util.XmlSlurper` → `groovy.xml.XmlSlurper`, `groovy.util.slurpersupport` → `groovy.xml.slurpersupport`,
+`groovy.xml.QName` → `groovy.namespace.QName`; a 2.x tenant lacks `groovy.util.XmlSlurper`, F50) and a `switch`
+default that is not the last branch; wildcard imports (discouraged by SAP's upgrade guidance, S3). Other changes
+the notes list (`intersect` with a closure, `-0.0`, JavaBean naming edge cases, private fields in closures) cannot
+be told from the text reliably and are not linted; `Date.format` needs no hint, as a 2.x tenant has groovy-dateutil
+(F50). *Compare* runs a script on 1.x and 2.x side by side.
 
 ---
 
@@ -506,6 +512,33 @@ The diagram uses hand-written SVG rather than bpmn-js (its licence keeps a visib
 The MCP tool `iflow_diagram` returns the same outline as text (`mcp/iflowmodel.rs`, `testdata/iflowmodel-parity`).
 Usage: [iFlow import](user-guide.md#iflow-import).
 
+**W12. Checks on imported data (review of iFlowTailor, 2026-12-02).** *The feature page of iFlowTailor (S56), a
+browser extension next to the iFlow editor, was read; the extension was not installed.* Most of its features read
+the tenant (monitoring, traces, deploy, Event Mesh, alerts) and are out of scope (§1). Ideas that work offline on
+what the app already imports, by stage:
+
+* **Taken:** in the Where used overview, a parameter another iFlow gives a different value (*unused* and *no
+  value* existed already); Value Mapping checks: a run warns when a lookup matches rows with different values,
+  and the Platform table lists such lookups and rows with an empty field.
+* **Existed already:** validating an XSLT output against an XSD (the XSD tab's *Use XSLT output*, MCP
+  `validate_xsd` with `messageFrom`). A button for it in the XSLT tab would only save a tab switch.
+* **Taken in a second step:** where each header and property is set and read (Content Modifier rows, Camel
+  Simple references in any setting, the scripts' literal `getHeader` / `setHeader` / `getProperty` / `setProperty`
+  calls, read as text), with "not set here"; which iFlow sends to which through a ProcessDirect address or JMS
+  queue, matched exactly after resolving parameters. Both are computed by `IflowIndex` for the tab and MCP alike.
+* **Taken in a third step:** Groovy migration lint rules from the Groovy 3.0 and 4.0 release notes (§6.4). Java
+  8 → 21 rules were dropped: 1.x and 2.x both run on Java 21 (F48), so they are no difference between the steps.
+* **Next candidates:** names an XPath reads as `$name`; whether headers and properties cross a ProcessDirect call (needs SAP's
+  documentation or a probe before the app says so).
+* **Open, previously not taken:** a Markdown document per iFlow and a diff of two exports of one iFlow (the 0.6.0
+  review left out an architecture document generator and schema / contract diffs, §10.6); review rules for
+  iFlows (a governance lint was not taken, see below); generated Spock / JUnit tests for scripts against the
+  clean-room API (test cases are internal, §10.6); a read-only view of Message Mappings (`.mmap` is
+  undocumented); Groovy snippets (own content only).
+* **Not taken:** running a message through a whole iFlow (a chain of steps, see below), an in-app debugger or
+  variable inspector, masking secrets (passwords in configurations stay visible, the owner's decision), everything
+  that needs the tenant, AI inside the app, the EDI workbench, the OData explorer, the SAML tracer, training.
+
 #### Not taken over
 
 | What | Seen in | Why not |
@@ -681,3 +714,9 @@ writes, SUPPRESS in a mapping function's input).
   `.iflw` files of SAP/apibusinesshub-integration-recipes and 59 from community repositories on GitHub (among
   them alee536/CPI-iFlows and nesun3/sap-cloud-integration-artifacts), with their `parameters.prop` and
   `parameters.propdef`. No code taken.
+- S56 iFlowTailor feature page, read on 2026-12-02 (https://iflowtailor.com/funktionen): a commercial browser
+  extension for the iFlow editor (Community, Pro, Partner, Team, Enterprise editions). Only the page was read;
+  nothing was installed. No code taken.
+- S57 Apache Groovy release notes for 3.0 ("Split package changes", "Other breaking changes": a switch's default
+  must be the last branch) and 4.0 ("Legacy package removal"), read on 2026-12-03 from the groovy-website
+  repository (`site/src/site/releasenotes/groovy-3.0.adoc`, `groovy-4.0.adoc`; groovy-lang.org answered 503).

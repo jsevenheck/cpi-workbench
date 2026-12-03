@@ -204,8 +204,17 @@ come with the app; **Save** asks where to keep them, once a project is open. As 
     hold, each with the number of places that use it; a click searches for that value. Files are folded and listed
     by name (the path is the tooltip). Below, **Parameters** lists each iFlow's externalized parameters with value,
     type and description (`parameters.prop`, `parameters.propdef`), where they are used, and marks those that are
-    *unused* or have *no value*. **← Overview** leaves a search; the iFlow picker narrows both views.
-  * **Search**: type a host, a credential or key alias, a queue, a script file, a `{{parameter}}` or any value; it
+    *unused* or have *no value*, and those another imported iFlow gives a different value (*differs*, the values
+    in the tooltip; often intended, e.g. one host name per partner). **Headers and properties** lists, per iFlow, which
+    steps set and read each name: Content Modifier rows, `${header.x}` and `${property.x}` in any setting, and the
+    scripts' `getHeader`, `setHeader`, `getProperty` and `setProperty` calls with a literal name. Scripts are read as
+    text, not run: a name built at run time is missing and a call in a comment counts. *Not set here* marks a name
+    that is read but that no step of the iFlow sets (it comes from the sender, an adapter, the runtime or a calling
+    iFlow). **Links between iFlows** pairs each ProcessDirect address and JMS queue, `{{parameters}}` resolved and
+    compared exactly as written, with the iFlows that send there and those that receive from there; *no value* marks an address whose parameter
+    has no value, so a shared parameter name proves no connection. **← Overview** leaves a search; the iFlow picker narrows both views.
+  * **Search**: type a host, a credential or key alias, a queue, a script file, a `{{parameter}}`, a header or
+    property name or any value; it
     lists every step, adapter and Router route whose settings contain it, grouped by iFlow. A key name (`address`)
     finds that setting everywhere. **Kind** narrows to addresses, credentials, queues, key aliases, files or
     parameters, where the adapter's setting says what it holds (from public exports; other settings are searched
@@ -250,8 +259,16 @@ come with the app; **Save** asks where to keep them, once a project is open. As 
   ([Fidelity](fidelity.md)).
 * **Lint** shows hints about what breaks when a script moves from 1.x to 2.x:
   * `XmlSlurper` or `XmlParser` used without a `groovy.xml` import,
+  * names Groovy 4 no longer has, imported or written in full: `groovy.util.XmlSlurper`, `XmlParser`,
+    `XmlNodePrinter`, `groovy.util.slurpersupport.*` (now in `groovy.xml`) and `groovy.xml.QName` (now
+    `groovy.namespace.QName`); Groovy 2.4 of 1.x has only the old names, so change them with the upgrade,
+  * a `switch` whose `default` is not its last branch, which Groovy 3 and later refuse,
   * Script API v1 imports or v1-only methods in a 2.x step,
   * wildcard imports.
+
+  On 2.x, the compile error for one of the old names says what Groovy 4 calls it. Scripts are read as text for
+  these hints; nothing is compiled for them. 1.x and 2.x both run on Java 21 (F48), so Java version changes are
+  not a difference between them and are not linted.
 
 **✕** closes the project in the engines too, so runs no longer see its files or `platform/` data.
 

@@ -693,10 +693,13 @@ public final class ScriptRunner {
 
     /**
      * Names Groovy 3 moved out of split packages and Groovy 4 removed under the old name (Groovy 3.0 release notes,
-     * "Split package changes"; 4.0, "Legacy package removal"); a 2.x tenant has no groovy.util.XmlSlurper (F50).
+     * "Split package changes"; 4.0, "Legacy package removal"); a 2.x tenant has no groovy.util.XmlSlurper (F50). The
+     * slurpersupport classes are those of groovy-all 2.4.21, which groovy-xml 4.0.29 has under groovy.xml.slurpersupport.
      */
     private static final java.util.regex.Pattern MOVED_NAME = java.util.regex.Pattern.compile(
-            "\\b(groovy\\.util\\.(?:XmlSlurper|XmlParser|XmlNodePrinter|slurpersupport\\.(?:\\w+|\\*))|groovy\\.xml\\.QName)(?!\\w)");
+            "\\b(groovy\\.util\\.(?:XmlSlurper|XmlParser|XmlNodePrinter|slurpersupport\\.(?:Attributes?|FilteredAttributes"
+            + "|FilteredNodeChildren|GPathResult|NamespaceAwareHashMap|NoChildren|Node|NodeChild|NodeChildren|NodeIterator"
+            + "|NodeParents|ReplacementNode|\\*))|groovy\\.xml\\.QName)(?!\\w)");
 
     /** The name Groovy 4 has for a name {@link #MOVED_NAME} matched. */
     private static String movedTo(String old) {
@@ -709,7 +712,6 @@ public final class ScriptRunner {
 
     private static void lint(String source, String apiVersion, List<Diagnostic> diags) {
         String[] lines = source.split("\n", -1);
-        boolean xmlImport = source.contains("import groovy.xml.");
         boolean movedClassReported = false;
         java.util.Set<String> movedReported = new java.util.HashSet<>();
         for (int i = 0; i < lines.length; i++) {
@@ -734,7 +736,7 @@ public final class ScriptRunner {
                 continue;
             }
             java.util.regex.Matcher m = MOVED_XML_CLASS.matcher(l);
-            if ("v1".equals(apiVersion) && !xmlImport && movedReported.isEmpty() && !movedClassReported && m.find()) {
+            if ("v1".equals(apiVersion) && !movedClassReported && m.find() && !imported(source, m.group(1))) {
                 String cls = m.group(1);
                 diags.add(new Diagnostic(Diagnostic.Severity.INFO, cls + " is groovy.util." + ("GPathResult".equals(cls)
                         ? "slurpersupport." : "") + cls + " here, a default import of Groovy 2.4. Groovy Script 2.x (Groovy 4) "
@@ -756,6 +758,17 @@ public final class ScriptRunner {
                         + "of a switch\". Move default to the end when you upgrade the step.", "lint", null, line, 1));
             }
         }
+    }
+
+    /**
+     * Whether an import names the class (any package: the old name has its own hint) or a package that holds it with a
+     * wildcard (a wildcard covers no subpackage); without one, an XML class of Groovy 2.4 resolves through the default
+     * import of groovy.util.
+     */
+    private static boolean imported(String source, String cls) {
+        String pkg = "GPathResult".equals(cls) ? "slurpersupport" : "xml";
+        return java.util.regex.Pattern.compile("(?m)^\\s*import\\s+[\\w.]+\\.(" + cls + "|" + "\\*)\\s*;?\\s*$").matcher(source).results()
+                .anyMatch(r -> !r.group(1).equals("*") || r.group().contains("." + pkg + ".*"));
     }
 
     private static final java.util.regex.Pattern SWITCH = java.util.regex.Pattern.compile("\\bswitch\\s*\\(");
@@ -873,7 +886,7 @@ public final class ScriptRunner {
             return " (Groovy 2.4 has it in groovy.util; groovy.xml has it from Groovy 3 on, so in Groovy Script 2.x)";
         }
         java.util.regex.Matcher old = java.util.regex.Pattern.compile("unable to resolve class " + MOVED_NAME.pattern()).matcher(msg);
-        if (old.find()) {
+        if (!"v1".equals(apiVersion) && old.find()) {
             return " (Groovy 4 has it as " + movedTo(old.group(1)) + ")";
         }
         java.util.regex.Matcher m = java.util.regex.Pattern.compile("unable to resolve class (XmlSlurper|XmlParser|XmlNodePrinter|GPathResult)\\b")

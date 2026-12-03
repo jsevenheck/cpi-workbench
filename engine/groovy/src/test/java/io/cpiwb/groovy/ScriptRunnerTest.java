@@ -512,6 +512,21 @@ class ScriptRunnerTest {
         }
     }
 
+    /** Another groovy.xml import does not hide XmlSlurper from groovy.util; a name that never existed gets no new name. */
+    @Test
+    void movedNameHintsLookAtEachClass() throws Exception {
+        Map<String, Object> r = run(IMPORT + "import groovy.xml.QName\ndef Message processData(Message message) {\n"
+                + "  message.setProperty('n', new XmlSlurper().parseText('<a/>').name())\n  return message\n}", in("", List.of(), List.of()), null);
+        String json = Json.write(r);
+        if (!V2) {
+            assertTrue(json.contains("XmlSlurper is groovy.util.XmlSlurper here"), json);
+            assertTrue(json.contains("groovy.xml.QName is gone"), json);
+        }
+        Map<String, Object> typo = run(IMPORT + "import groovy.util.slurpersupport.NodeChld\ndef processData(m) { m }",
+                in("", List.of(), List.of()), null);
+        assertFalse(Json.write(typo).contains("groovy.xml.slurpersupport.NodeChld"), () -> Json.write(typo));
+    }
+
     /** default before a case: Groovy 3 and later refuse it, so 1.x hints; strings, comments and nested brackets do not count. */
     @Test
     void aDefaultBeforeACaseIsFound() throws Exception {

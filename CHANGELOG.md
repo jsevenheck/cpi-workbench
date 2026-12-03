@@ -32,7 +32,7 @@ of its version.
 
 - **Groovy migration lint: when to change an XML import.** The hint for `XmlSlurper` without an import said to add
   `import groovy.xml.XmlSlurper` before upgrading the step; Groovy 2.4 of 1.x has no such name, so it now says to add
-  it when upgrading.
+  it when upgrading. An import of another `groovy.xml` class (such as `QName`) no longer hides the hint.
 
 - **Groovy: `setProperties` with a `null` value.** `message.setProperties(map)` failed with a
   `NullPointerException` when the map held a `null` value; it now leaves that entry out, as `setProperty(name, null)`

@@ -3,7 +3,7 @@ title: "A script's setProperties leaves a null value out as setProperty does, an
 author: Claude
 date: 2026-11-28
 branch: ccr-28ad8cbd-y1wrjm
-cost: { minutes: 46, tokens: 880098 }
+cost: { minutes: 52, tokens: 1440304 }
 id: l-abb70199
 scope: repo
 status: active
@@ -35,6 +35,8 @@ touches:
 - In the PR review, a ProcessDirect address or JMS queue that still holds `{{parameter}}` without a value is marked `unresolved`: two iFlows sharing the placeholder name are not shown as proof of a connection.
 - Rules come from the Groovy 3.0 and 4.0 release notes (plan S57) and tenant results: the split-package names (groovy.util.XmlSlurper / XmlParser / XmlNodePrinter / slurpersupport.*, groovy.xml.QName), also when imported or written in full, and a switch whose default is not the last branch. On 2.x the compile error for an old name says the new one.
 - Groovy 2.4 of 1.x has no groovy.xml.XmlSlurper, so the hint says to change imports when upgrading the step, not before; the old text said "before upgrading", which would break the 1.x step.
+- The groovy.util.slurpersupport classes the lint names are the 13 that groovy-all 2.4.21 has, read from the jar; groovy-xml 4.0.29 has the same 13 under groovy.xml.slurpersupport. A pattern for any name had suggested a "new name" for a typo.
+- Whether XmlSlurper and the other XML classes come from Groovy 2.4's default import of groovy.util is decided per class (an import of that class, or a wildcard of the package that holds it); before, any groovy.xml import, such as QName, hid the hint.
 
 ## Watch out
 - SAP's implementation might throw instead. A tenant probe with `setProperties([a: '1', b: null])` settles it; then adjust the behaviour and the fidelity row.
@@ -63,6 +65,9 @@ In the code: MessageSupport.setProperties; ScriptRunnerTest.setPropertiesWithThe
 - The switch check blanks strings and comments but not slashy strings.
 
 In the code: ScriptRunner.lint, MOVED_NAME, movedTo, defaultBeforeCase, blankStringsAndComments, movedClassHint.
+- A wildcard import covers no subpackage: `import groovy.xml.*` does not import groovy.xml.slurpersupport.GPathResult.
+
+In the code: ScriptRunner.MOVED_NAME, imported, movedClassHint; test movedNameHintsLookAtEachClass.
 
 ## Tried and ruled out
 - A user's screenshot (Windows, dark theme, ~48k-line input, Live on, six runs in History) showed the XSLT output body in plain grey. In browser mode on Chromium the output was coloured in every case tried: light and dark theme, a 48,000-line input with `indent="yes"`, five Live previews in a row, and switching the output method text -> xml -> json -> xml.

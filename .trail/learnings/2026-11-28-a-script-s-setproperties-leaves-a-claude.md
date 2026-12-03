@@ -3,7 +3,7 @@ title: "A script's setProperties leaves a null value out as setProperty does, an
 author: Claude
 date: 2026-11-28
 branch: ccr-28ad8cbd-y1wrjm
-cost: { minutes: 37, tokens: 321943 }
+cost: { minutes: 46, tokens: 880098 }
 id: l-abb70199
 scope: repo
 status: active
@@ -33,6 +33,8 @@ touches:
 - Links match an address or queue exactly after resolving `{{parameters}}` from each iFlow's parameters.prop; case is not folded (unknown whether CPI folds it).
 - `message.getProperties()` returns the exchange's live property map. `setProperties(map)` cleared the exchange first and then copied `map`; with the map from `getProperties()` (get, put, set back, a common script pattern) it copied an empty map and every property was lost. The given map is now copied before clearing. Not verified on a tenant, like the rest of `setProperties` (fidelity row `setProperties`, Assumption).
 - In the PR review, a ProcessDirect address or JMS queue that still holds `{{parameter}}` without a value is marked `unresolved`: two iFlows sharing the placeholder name are not shown as proof of a connection.
+- Rules come from the Groovy 3.0 and 4.0 release notes (plan S57) and tenant results: the split-package names (groovy.util.XmlSlurper / XmlParser / XmlNodePrinter / slurpersupport.*, groovy.xml.QName), also when imported or written in full, and a switch whose default is not the last branch. On 2.x the compile error for an old name says the new one.
+- Groovy 2.4 of 1.x has no groovy.xml.XmlSlurper, so the hint says to change imports when upgrading the step, not before; the old text said "before upgrading", which would break the 1.x step.
 
 ## Watch out
 - SAP's implementation might throw instead. A tenant probe with `setProperties([a: '1', b: null])` settles it; then adjust the behaviour and the fidelity row.
@@ -57,6 +59,10 @@ In the code: IflowIndex.variables, endpoints, linkList; IflowVariablesTest with 
 - `setHeaders` does not have the problem: Camel's DefaultMessage keeps or copies the given map.
 
 In the code: MessageSupport.setProperties; ScriptRunnerTest.setPropertiesWithTheExchangesOwnMapKeepsItsEntries; IflowIndex.endpoints.
+- groovy-lang.org answered 503; the release notes were read from the apache/groovy-website repository.
+- The switch check blanks strings and comments but not slashy strings.
+
+In the code: ScriptRunner.lint, MOVED_NAME, movedTo, defaultBeforeCase, blankStringsAndComments, movedClassHint.
 
 ## Tried and ruled out
 - A user's screenshot (Windows, dark theme, ~48k-line input, Live on, six runs in History) showed the XSLT output body in plain grey. In browser mode on Chromium the output was coloured in every case tried: light and dark theme, a 48,000-line input with `indent="yes"`, five Live previews in a row, and switching the output method text -> xml -> json -> xml.
@@ -65,3 +71,6 @@ In the code: MessageSupport.setProperties; ScriptRunnerTest.setPropertiesWithThe
 - Theme, Live previews, switching the output method and a large output pushed into an existing editor: all stay coloured, so they reproduce nothing. The bug needs the editor to be created with the large text: the first result, a result after an error, or switching the output tab back to Body.
 - monaco.editor.createModel has no creation options, so largeFileOptimizations cannot be turned off per model there.
 - Saying whether headers or properties cross a ProcessDirect call: no source checked yet, so the app only shows the link.
+- Java 8 -> 21 rules: 1.x and 2.x both run on Java 21 on a tenant (F48), so they are no difference between the steps.
+- A rule for Date.format / Date.parse (moved to groovy-dateutil in Groovy 2.5): a 2.x tenant has groovy-dateutil (F50), so it works.
+- Rules for other listed changes (intersect with a closure, -0.0, JavaBean naming, private fields in closures): not recognisable from the text without false alarms.

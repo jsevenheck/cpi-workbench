@@ -6,6 +6,8 @@ of its version.
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-03
+
 ### Added
 
 - **Where used: parameters that differ between iFlows.** The overview marks a parameter that another imported iFlow
@@ -614,7 +616,8 @@ First public release.
   supported.
 - The installers and engine jars include the licence texts and notices of the bundled components.
 
-[Unreleased]: https://github.com/jsevenheck/cpi-workbench/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/jsevenheck/cpi-workbench/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/jsevenheck/cpi-workbench/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/jsevenheck/cpi-workbench/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/jsevenheck/cpi-workbench/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/jsevenheck/cpi-workbench/compare/v0.5.0...v0.6.0

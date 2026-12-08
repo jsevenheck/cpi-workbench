@@ -3,7 +3,7 @@ title: "A script's setProperties leaves a null value out as setProperty does, an
 author: Claude
 date: 2026-11-28
 branch: ccr-28ad8cbd-y1wrjm
-cost: { minutes: 67, tokens: 2657229 }
+cost: { minutes: 70, tokens: 2705511 }
 id: l-abb70199
 scope: repo
 status: active
@@ -40,6 +40,8 @@ touches:
 - Monaco 0.57 imports its own DOMPurify copy (esm/vs/base/browser/dompurify, 3.4.15) from one file, domSanitize.js. A Vite alias maps that import to the `dompurify` npm package, pinned to 3.5.0 as a dependency and an override (one version for npm audit and the licence list). This builds on the Monaco learning of 2026-11-23, which found that an override alone only silences the report; that stays true.
 - Monaco 0.58.0 was no fix: it still pins DOMPurify 3.4.17, inside the range of two advisories.
 - Engine and shell dependencies were updated only where the tenant does not fix the version: Jackson for groovy-yaml / groovy-toml on 2.x (relocated, scripts cannot see it) and serde_json / pin-project-lite in the shell. Camel 3.14.7, Groovy, Saxon and the libraries in the tenant's versions stay.
+- The setProperties probe (Q-G7) first reset all properties with `setProperties([:])` before each case. On a tenant that also removes the runtime's own properties (message processing log and others) and can disturb the run, so each case now uses its own property names, the two cases that replace all properties run last, and the properties the step started with are put back at the end.
+- The probe is untyped (`def processData(message)`), so one file runs in a 1.x and a 2.x step; its simulator baseline is the same on both.
 
 ## Watch out
 - SAP's implementation might throw instead. A tenant probe with `setProperties([a: '1', b: null])` settles it; then adjust the behaviour and the fidelity row.
@@ -76,6 +78,9 @@ In the code: ScriptRunner.MOVED_NAME, imported, movedClassHint; test movedNameHi
 - Camel 3.14.7 has CVE-2025-27636 and CVE-2025-29891 (the header filter of incoming Camel endpoints); the engines have no Camel endpoints, so they are not reachable.
 
 In the code: app/vite.config.ts resolve.alias; app/package.json dompurify and overrides; engine/groovy-v2/pom.xml jackson-bom; licenses/README.md.
+- The manual test list (docs/manual-test.md) had no rows for a release's new features until checked; add rows when a feature lands, not at release time.
+
+In the code: probes/probe-message.groovy; probes/baseline-simulator/probe-message.groovy.json; probes/README.md step 10; plan Q-G7.
 
 ## Tried and ruled out
 - A user's screenshot (Windows, dark theme, ~48k-line input, Live on, six runs in History) showed the XSLT output body in plain grey. In browser mode on Chromium the output was coloured in every case tried: light and dark theme, a 48,000-line input with `indent="yes"`, five Live previews in a row, and switching the output method text -> xml -> json -> xml.

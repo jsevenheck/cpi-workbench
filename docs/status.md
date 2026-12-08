@@ -76,7 +76,8 @@ regression coverage. Node tests do not exercise `DOMParser`; check Edge and Fire
    update-page opening, the receiver's full CPI Helper click path and MCP file workflows in a real client.
    Windows NSIS installers have been tested manually; a managed laptop refused the unsigned MSI.
 2. Close the remaining fidelity questions: CSV byte-level line ends, XML Validator, `ScriptLogger`
-   destination, mapping markers and non-XML Gather inputs ([Appendix A](plan.md#appendix-a--question-checklist)).
+   destination, mapping markers, non-XML Gather inputs and `setProperties` (Q-G7, probe prepared)
+   ([Appendix A](plan.md#appendix-a--question-checklist)).
 3. Add permanent receiver-coordination and browser XML-warning regression tests.
    Code signing and automatic update installation remain open ([plan §10.2](plan.md#102-updates));
    Encoder / Decoder / Message Digest verification uses the prepared tenant probe (W4, Q-E1).

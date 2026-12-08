@@ -77,7 +77,8 @@ come with the app; **Save** asks where to keep them, once a project is open. As 
   indented JSON (numbers keep their spelling). What a table does not show stays in the file as it is: a credential's properties and
   OAuth2 tokens, binary parameters, alternative partners and authorized users; **Open file** edits
   those. The keystore is edited as a file. Without a project the tables work in memory. Use test-only values, never a
-  tenant's real secrets.
+  tenant's real secrets. Below the value mappings, the tab lists rows with an empty field and lookups with several
+  different target values; a run that makes such a lookup takes the first row and warns ([Fidelity](fidelity.md)).
 * The Groovy profiles follow one tenant's fingerprint: Java 21, Camel 3.14.7, timezone UTC and
   locale `en_US` whatever your computer uses, with commons-lang3; on 1.x also Jackson and
   commons-codec; on 2.x yaml and toml. On 1.x, `log` and `logger` imitate the observed `ScriptLogger`

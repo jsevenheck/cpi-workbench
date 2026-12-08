@@ -625,6 +625,7 @@ writes, SUPPRESS in a mapping function's input).
 | Q-G4 | v2 API method list | Answered (F29, F49) | — |
 | Q-G5 | `getBody(Class)` conversions for String/byte[]/InputStream/Document bodies | Inferred (Camel) | Probe iFlow |
 | Q-G6 | Which bindings are in the script context (`messageLogFactory`, others?) and where does `ScriptLogger` write? | Bindings answered (F49, F53, F58); log destination open | Call `logInfo` on a test tenant and inspect the logs |
+| Q-G7 | `setProperties`: a `null` value in the map (left out or an exception) and the map `getProperties()` returned (its entries kept); whether `getProperties()` is the exchange's own map | Open; the simulator leaves a `null` value out and keeps the entries (assumptions, fidelity row `setProperties`) | `probes/probe-message.groovy` (probes/README.md, step 10) |
 | Q-X1 | Saxon edition/version | Answered: EE 9.9.1.6 (F51) | — |
 | Q-X2 | `xsl:param` precedence when header and property share a name | Answered: the header (F51) | — |
 | Q-X3 | Type of bound parameter values (string vs. typed) | Answered: typed (F51) | — |

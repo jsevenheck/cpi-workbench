@@ -1,0 +1,27 @@
+{
+  "probe": "probe-message",
+  "results": {
+    "setProperty(name, null)": {
+      "properties": []
+    },
+    "put on the map getProperties returned": {
+      "properties": [
+        "probeMapPut"
+      ],
+      "getProperty": "x",
+      "mapClass": "java.util.concurrent.ConcurrentHashMap"
+    },
+    "setProperties with a null value": {
+      "properties": [
+        "probeSetA"
+      ]
+    },
+    "setProperties with the map getProperties returned": {
+      "properties": [
+        "probeOwnAdded",
+        "probeOwnKept"
+      ]
+    },
+    "original properties back": true
+  }
+}

@@ -6,7 +6,7 @@ of its version.
 
 ## [Unreleased]
 
-## [0.9.0] - 2026-12-03
+## [0.9.0] - 2026-12-08
 
 ### Added
 
@@ -52,6 +52,19 @@ of its version.
   that is that large when it is created; an input pasted into an open editor kept them. Every editor now keeps them
   whatever the size.
 - The engines' `--help` lists the header and property type `null`; the Groovy engines' help lists the types at all.
+
+### Security
+
+- **DOMPurify 3.5.0 in the UI.** Monaco 0.57 bundles its own DOMPurify 3.4.15, which has published advisories
+  (GHSA-hrxw-jjj6-2g2j and others); the build now gives Monaco the DOMPurify package instead. Monaco calls it only
+  with `RETURN_DOM_FRAGMENT`, not the `IN_PLACE`, `SAFE_FOR_TEMPLATES` or XHTML modes the advisories name, so they
+  were not reachable in the app as far as checked.
+- **serde_json 1.0.157 in the desktop shell and MCP server**, which fixes a stack overflow on deeply nested input
+  (RUSTSEC-2026-0650) and two smaller issues; `pin-project-lite` 0.2.19 replaces a yanked version.
+- **Jackson 2.21.7 in the Groovy engine 2.x** (for `groovy-yaml` and `groovy-toml`, moved to other package names
+  so scripts do not see it) instead of 2.19.2, which has published advisories; SnakeYAML comes as 2.5 with it.
+  Camel 3.14.7 keeps its two advisories (CVE-2025-27636, CVE-2025-29891, the header filter of incoming Camel
+  endpoints): it is the tenant's version, and the engines have no Camel endpoints.
 
 ## [0.8.0] - 2026-11-26
 

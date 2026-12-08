@@ -3,7 +3,7 @@ title: "A script's setProperties leaves a null value out as setProperty does, an
 author: Claude
 date: 2026-11-28
 branch: ccr-28ad8cbd-y1wrjm
-cost: { minutes: 52, tokens: 1440304 }
+cost: { minutes: 67, tokens: 2657229 }
 id: l-abb70199
 scope: repo
 status: active
@@ -37,6 +37,9 @@ touches:
 - Groovy 2.4 of 1.x has no groovy.xml.XmlSlurper, so the hint says to change imports when upgrading the step, not before; the old text said "before upgrading", which would break the 1.x step.
 - The groovy.util.slurpersupport classes the lint names are the 13 that groovy-all 2.4.21 has, read from the jar; groovy-xml 4.0.29 has the same 13 under groovy.xml.slurpersupport. A pattern for any name had suggested a "new name" for a typo.
 - Whether XmlSlurper and the other XML classes come from Groovy 2.4's default import of groovy.util is decided per class (an import of that class, or a wildcard of the package that holds it); before, any groovy.xml import, such as QName, hid the hint.
+- Monaco 0.57 imports its own DOMPurify copy (esm/vs/base/browser/dompurify, 3.4.15) from one file, domSanitize.js. A Vite alias maps that import to the `dompurify` npm package, pinned to 3.5.0 as a dependency and an override (one version for npm audit and the licence list). This builds on the Monaco learning of 2026-11-23, which found that an override alone only silences the report; that stays true.
+- Monaco 0.58.0 was no fix: it still pins DOMPurify 3.4.17, inside the range of two advisories.
+- Engine and shell dependencies were updated only where the tenant does not fix the version: Jackson for groovy-yaml / groovy-toml on 2.x (relocated, scripts cannot see it) and serde_json / pin-project-lite in the shell. Camel 3.14.7, Groovy, Saxon and the libraries in the tenant's versions stay.
 
 ## Watch out
 - SAP's implementation might throw instead. A tenant probe with `setProperties([a: '1', b: null])` settles it; then adjust the behaviour and the fidelity row.
@@ -68,6 +71,11 @@ In the code: ScriptRunner.lint, MOVED_NAME, movedTo, defaultBeforeCase, blankStr
 - A wildcard import covers no subpackage: `import groovy.xml.*` does not import groovy.xml.slurpersupport.GPathResult.
 
 In the code: ScriptRunner.MOVED_NAME, imported, movedClassHint; test movedNameHintsLookAtEachClass.
+- Check a DOMPurify fix in the built bundle (grep dist/assets for the version string), not in `npm ls`.
+- When Monaco is updated, check that domSanitize.js still imports './dompurify/dompurify.js'; otherwise the alias silently stops applying.
+- Camel 3.14.7 has CVE-2025-27636 and CVE-2025-29891 (the header filter of incoming Camel endpoints); the engines have no Camel endpoints, so they are not reachable.
+
+In the code: app/vite.config.ts resolve.alias; app/package.json dompurify and overrides; engine/groovy-v2/pom.xml jackson-bom; licenses/README.md.
 
 ## Tried and ruled out
 - A user's screenshot (Windows, dark theme, ~48k-line input, Live on, six runs in History) showed the XSLT output body in plain grey. In browser mode on Chromium the output was coloured in every case tried: light and dark theme, a 48,000-line input with `indent="yes"`, five Live previews in a row, and switching the output method text -> xml -> json -> xml.

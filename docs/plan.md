@@ -355,7 +355,8 @@ Verification and quality:
 
 Features, for a later release:
 
-* **An XSD from sample XML** (owner's request, 2026-12-10). The XSD tab keeps validating and also derives a schema
+* **An XSD from sample XML** (owner's request, 2026-12-10; the owner's likely pick for the release after 0.9.0,
+  not decided). The XSD tab keeps validating and also derives a schema
   from one or more XML samples, e.g. a payload or an XSLT output, as a draft to edit: CPI needs XSDs for Message
   Mapping, the XML Validator and the XML ↔ CSV converter, and often only sample messages exist. Not derived from
   an XSLT: its output depends on the input (`xsl:copy-of`, identity templates, computed names), so a schema read

@@ -338,17 +338,39 @@ test cases are not planned.
 Completed delivery phases are recorded in the [changelog](../CHANGELOG.md), not kept as roadmap
 items. Current coverage and limits are in [status](status.md).
 
-Remaining work:
+All open work is listed here; the linked sections hold the details. These are open tasks and candidates,
+not a release-date commitment.
 
-* Code signing and automatic update installation (§10.2); the manual update check already exists.
-* Fidelity verification in [Appendix A](#appendix-a--question-checklist), particularly the prepared
-  Encoder / Decoder / Message Digest and Gather probes (Q-E1, Q-F1).
+Verification and quality:
+
 * [Manual release checks](manual-test.md), including macOS and a real MCP client.
+* Fidelity verification in [Appendix A](#appendix-a--question-checklist). Probes prepared, not run yet:
+  Encoder / Decoder / Message Digest (Q-E1), Gather (Q-F1), `setProperties` (Q-G7). Open without a probe so far:
+  `getBody(Class)` (Q-G5), `ScriptLogger`'s destination (Q-G6), the XML Validator (Q-V1), the MPL trace format
+  (Q-T1), where large traced bodies are cut off (Q-T3), mapping markers (Q-M1), CSV line ends (Q-C1), repeated
+  Value Mapping values (Q-VM1), IDE breakpoints (Q-D1).
 * Permanent regression coverage for receiver coordination and browser XML warning paths
   ([status](status.md#evidence-and-automated-coverage)).
 * Current Windows/macOS performance measurements (§5.3).
 
-These are open tasks and verification gaps, not a release-date commitment.
+Features, for a later release:
+
+* **An XSD from sample XML** (owner's request, 2026-12-10). The XSD tab keeps validating and also derives a schema
+  from one or more XML samples, e.g. a payload or an XSLT output, as a draft to edit: CPI needs XSDs for Message
+  Mapping, the XML Validator and the XML ↔ CSV converter, and often only sample messages exist. Not derived from
+  an XSLT: its output depends on the input (`xsl:copy-of`, identity templates, computed names), so a schema read
+  from the stylesheet would be incomplete. Inference is heuristic: one sample makes everything required and
+  single, types are guessed from text (`00123`), `sequence` versus `choice` is a guess, and each namespace needs
+  its own file. Proposed: a small inferrer of our own in `engine/xml` (Trang's last release is from 2009 and
+  XMLBeans is large; either would have to build as a native image); first version with simple types,
+  `minOccurs` / `maxOccurs` from several samples, optional attributes and one namespace per file. Not CPI
+  behaviour, so no fidelity row; the UI calls the result a draft.
+* Code signing and automatic update installation (§10.2); the manual update check exists.
+* From the iFlowTailor review (§10.5, W12): names an XPath reads as `$name` in Where used; whether headers and
+  properties cross a ProcessDirect call (needs SAP's documentation or a probe first).
+* Considered and still open (W12): a Markdown document per iFlow, a diff of two exports of one iFlow, review
+  rules for iFlows, generated Spock / JUnit tests for scripts, a read-only view of Message Mappings, Groovy
+  snippets.
 
 ### 10.1 MCP server design
 

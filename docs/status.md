@@ -72,6 +72,9 @@ regression coverage. Node tests do not exercise `DOMParser`; check Edge and Fire
 
 ## Open verification and next work
 
+Feature candidates for later releases (among them an XSD derived from sample XML) are listed in
+[plan §10](plan.md#10-roadmap), together with this list.
+
 1. Complete the [manual release checks](manual-test.md), particularly macOS installation/WKWebView,
    update-page opening, the receiver's full CPI Helper click path and MCP file workflows in a real client.
    Windows NSIS installers have been tested manually; a managed laptop refused the unsigned MSI.

@@ -286,6 +286,10 @@ if (process.env.CPIWB_IFLOW_ZIP) {
   const params = page.locator('.wu table.params');
   await params.waitFor({ timeout: 10000 }).catch(() => fail('no parameter table in the overview'));
   if (!(await params.innerText()).includes('GroupSize')) fail('parameters: ' + (await params.innerText()));
+  // Headers and properties: the Content Modifier's Create row sets OrderId.
+  const vars = page.locator('.wu table.vars').first();
+  await vars.waitFor({ timeout: 5000 }).catch(() => fail('no header and property table in the overview'));
+  if (!/OrderId[\s\S]*Content Modifier: Create/.test(await vars.innerText())) fail('headers and properties: ' + (await vars.innerText()));
   const address = page.locator('.wu .kind-group', { hasText: 'Address' }).getByRole('button', { name: /s4\.example/ });
   await address.first().waitFor({ timeout: 5000 }).catch(() => fail('the overview lists no s4.example address'));
   if (shots) await page.screenshot({ path: path.join(shots, 'g5c-whereused.png') });

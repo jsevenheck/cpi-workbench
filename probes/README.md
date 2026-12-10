@@ -16,6 +16,7 @@ Groovy engines follow it since 0.3.0.
 | `converters/` | **JSON to XML, XML to JSON, XML to CSV, CSV to XML** converters | Output formatting and XML declaration, JSON escaping, CSV line ends and quoting, an unmapped JSON prefix without namespace mapping (Q-C1) | All four ran; observed output matches, but CSV line-end bytes remain unverified |
 | `gather/` | General Splitter, **Groovy Script 1.x**, **Gather** (Combine) | What Combine does with a body that is not XML: JSON or plain text among XML parts, or only such parts (Q-F1) | Not run yet |
 | `encoders/` | **Encoder**, **Decoder**, **Message Digest**, then Groovy Script **1.x** | Base64 line wrapping and what the decoder accepts, GZIP header fields, the ZIP entry's name and an archive with two entries, what the digest's *None* hashes, a body that is not XML, a filter with several nodes, the step's default settings; the exported iFlow gives the keys not seen so far (Q-E1, F62) | Not run yet |
+| `probe-message.groovy` | Groovy Script **1.x** and **2.x** | Whether `setProperty(name, null)` removes a property, whether `getProperties()` is the exchange's own map, and what `setProperties` does with a `null` value and with that map (fidelity row `setProperties`) | Not run yet |
 | `probe-mapping-v1.groovy` | Custom function in a **Message Mapping** | Groovy and Java version of mapping scripts, the classes and methods behind `MappingContext` and `Output`, and how values reach a `String[]` function: one call per context, how the results are joined, single-value calls (Q-M1) | Ran 2026-11-09 with both targets and both requests |
 
 ## How to run
@@ -116,6 +117,13 @@ another error, note its text and line.
    mapping and the values of its other settings, which no public sample had (F62). The simulator's
    results for the steps it has are in `baseline-simulator/encoders/`.
 
+10. iFlow **Probe_Message**: `HTTPS sender (address /cpiwb/message)` → `Groovy Script 1.x: probe-message.groovy`
+    → end; copy it as **Probe_Message_2** (address `/cpiwb/message2`) with a **2.x** script step and the same
+    file. Post any body; the response is JSON, one entry per case with the probe's properties afterwards, or the
+    exception. The two `setProperties` cases replace all properties, the runtime's too; the script puts the
+    original ones back at the end. The simulator's answer, the same on 1.x and 2.x, is
+    `baseline-simulator/probe-message.groovy.json`.
+
 **Sending the requests.** With the runtime URL of the tenant (`https://<runtime host>/http`) and the
 client ID and secret of a service key for the Process Integration Runtime, `curl` sends a file
 unchanged and saves the answer unchanged. In Windows PowerShell write `curl.exe`. The credentials are
@@ -124,6 +132,8 @@ typed into the command only; keep them out of files in this repository.
 ```sh
 U=https://<runtime host>/http
 curl -s -u "<clientid>:<clientsecret>" --data-binary @probes/mapping/request.xml -H "Content-Type: application/xml" "$U/cpiwb/mapping" --output mapping.xml
+curl -s -u "<clientid>:<clientsecret>" --data "<a/>" -H "Content-Type: application/xml" "$U/cpiwb/message" --output probe-message-v1.json
+curl -s -u "<clientid>:<clientsecret>" --data "<a/>" -H "Content-Type: application/xml" "$U/cpiwb/message2" --output probe-message-v2.json
 curl -s -u "<clientid>:<clientsecret>" --data-binary @probes/converters/xml-to-json.xml -H "Content-Type: application/xml" "$U/cpiwb/xml-to-json" --output xml-to-json.json
 curl -s -u "<clientid>:<clientsecret>" --data-binary @probes/converters/json-to-xml.json -H "Content-Type: application/json" "$U/cpiwb/json-to-xml" --output json-to-xml.xml
 curl -s -u "<clientid>:<clientsecret>" --data-binary @probes/converters/xml-to-csv.xml -H "Content-Type: application/xml" "$U/cpiwb/xml-to-csv" --output xml-to-csv.csv

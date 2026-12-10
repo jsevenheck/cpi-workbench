@@ -4,8 +4,8 @@
   // engine reads the exports (IflowIndex.java); a hit selects its element in the diagram, a script or mapping opens in its tab.
   import { onMount } from 'svelte';
   import { app, whereUsed, searchIflows, loadIflowIndex, selectIflowNode, iflowStepFor, openIflowStep } from '../lib/store.svelte';
-  import { KINDS, groupHits, highlight, inventory, iflowLabels, matchingParameters, parameterValues, resolveParameters, tableHit,
-    type IndexEntry, type IndexedIflow, type TableHit } from '../lib/whereused';
+  import { KINDS, groupHits, highlight, inventory, iflowLabels, matchingParameters, matchingVariables, parameterValues,
+    resolveParameters, tableHit, type IndexEntry, type IndexedIflow, type LinkEnd, type TableHit, type VariablePlace } from '../lib/whereused';
 
   let groups = $derived(groupHits(whereUsed.hits));
   let labels = $derived(iflowLabels(app.iflowModels));
@@ -50,7 +50,37 @@
   // A search also finds parameters by name or value (parameters.prop), unless Kind asks for another kind of setting.
   let paramHits = $derived(searching && (!whereUsed.kind || whereUsed.kind === 'parameter')
     ? matchingParameters(shownIndex, whereUsed.searched) : []);
+  // And headers and properties by name, also those only scripts use, unless Kind narrows the search.
+  let variableHits = $derived(searching && !whereUsed.kind ? matchingVariables(shownIndex, whereUsed.searched) : []);
+  let shownLinks = $derived(whereUsed.links.filter((l) => !whereUsed.iflow
+    || [...l.from, ...l.to].some((e) => e.iflow === whereUsed.iflow)));
 </script>
+
+{#snippet places(iflow: string, list: VariablePlace[])}
+  {#each list as p, n}{n ? ', ' : ''}<button class="link" onclick={() => show(iflow, p.node)} title="Show in the diagram">{p.name || p.element}</button>
+    <span class="muted small">{p.how}</span>{/each}
+{/snippet}
+
+{#snippet varTable(i: IndexedIflow, q: string)}
+  <table class="vars">
+    <thead><tr><th>Header / property</th><th>Set in</th><th>Read in</th></tr></thead>
+    <tbody>
+      {#each i.variables ?? [] as v (v.kind + v.name)}
+        <tr>
+          <td class="mono">{@render marked(v.name, q)}<span class="kind">{v.kind}</span>
+            {#if v.notSet}<span class="flag" title="No step of this iFlow sets it: it comes from the sender, an adapter, the runtime or a calling iFlow, or a script builds its name">not set here</span>{/if}</td>
+          <td>{@render places(i.iflow, v.sets)}</td>
+          <td>{@render places(i.iflow, v.reads)}</td>
+        </tr>
+      {/each}
+    </tbody>
+  </table>
+{/snippet}
+
+{#snippet ends(list: LinkEnd[])}
+  {#each list as e, n}{n ? ', ' : ''}<button class="link" onclick={() => show(e.iflow, e.node)} title="Show in the diagram">{labels.get(e.iflow) ?? e.iflow}</button>{#if e.written}
+    <span class="muted mono small" title="As the iFlow writes it">({e.written})</span>{/if}{:else}<span class="muted">no imported iFlow</span>{/each}
+{/snippet}
 
 {#snippet paramTable(i: IndexedIflow, q: string)}
             <table class="params">
@@ -61,6 +91,8 @@
                     <td class="mono">{@render marked(p.name, q)}
                       {#if p.unused}<span class="flag">unused</span>{/if}
                       {#if p.unresolved}<span class="flag warn">no value</span>{/if}
+                      {#if p.otherValues}<span class="flag" title={'Other values of this name:\n' + p.otherValues.map((o) =>
+                        `${labels.get(o.iflow) ?? o.iflow}: ${o.value}`).join('\n')}>{p.otherValues.length === 1 ? 'differs in 1 iFlow' : `differs in ${p.otherValues.length} iFlows`}</span>{/if}
                       {#if p.required}<span class="flag">required</span>{/if}
                       {#if p.type}<span class="muted small">{p.type.replace(/^xsd:/, '')}</span>{/if}
                       {#if p.description}<div class="muted small desc">{p.description}</div>{/if}</td>
@@ -124,7 +156,8 @@
       <section>
         <h3>Parameters</h3>
         <p class="muted small">Externalized parameters (<code>{'{{'}name{'}}'}</code>) with their values from each export's
-          <code>parameters.prop</code>, type and description from <code>parameters.propdef</code>. <b>Unused</b>: given a value or a definition, but nothing uses it. <b>No value</b>: used, but the export has no value for it.</p>
+          <code>parameters.prop</code>, type and description from <code>parameters.propdef</code>. <b>Unused</b>: given a value or a definition, but nothing uses it. <b>No value</b>: used, but the export has no value for it.
+          <b>Differs</b>: another imported iFlow gives the same name another value (hover for the values); often intended.</p>
         {#each shownIndex as i (i.iflow)}
           <h4>{labels.get(i.iflow) ?? i.name ?? i.iflow}</h4>
           {#if i.error}<p class="err">{i.error}</p>
@@ -134,7 +167,29 @@
           {/if}
         {/each}
       </section>
-    {:else if !groups.length && !paramHits.length}
+      <section>
+        <h3>Headers and properties</h3>
+        <p class="muted small">Where Content Modifier rows, <code>${'{'}header.x}</code> / <code>${'{'}property.x}</code> in any
+          setting and the scripts' <code>getHeader</code>, <code>setHeader</code>, <code>getProperty</code>,
+          <code>setProperty</code> calls with a literal name set or read each name. Scripts are read as text: a name built at
+          run time is missing, a call in a comment counts. <b>Not set here</b>: read, but no step of this iFlow sets it.</p>
+        {#each shownIndex.filter((i) => i.variables?.length || i.scriptsUnread?.length) as i (i.iflow)}
+          <h4>{labels.get(i.iflow) ?? i.name ?? i.iflow}</h4>
+          {@render varTable(i, '')}
+          {#each i.scriptsUnread ?? [] as u}<p class="muted small">Not read: {u.file}{u.step ? ` (${u.step})` : ''}: {u.error}</p>{/each}
+        {:else}<p class="muted small">No step sets or reads a header or property by name.</p>{/each}
+      </section>
+      <section>
+        <h3>Links between iFlows</h3>
+        <p class="muted small">ProcessDirect addresses and JMS queues, <code>{'{{'}parameters{'}}'}</code> resolved, compared
+          exactly as written: the iFlows whose receiver adapter sends there and whose sender adapter receives from there.</p>
+        {#each shownLinks as l (l.adapter + l.address)}
+          <div class="link-row"><span class="kind">{l.adapter}</span> <span class="mono">{l.address}</span>{#if l.unresolved}<span
+            class="flag warn" title="A parameter without a value in parameters.prop: iFlows that share its name need not be connected">no value</span>{/if}:
+            {@render ends(l.from)} → {@render ends(l.to)}</div>
+        {:else}<p class="muted small">No ProcessDirect or JMS adapter.</p>{/each}
+      </section>
+    {:else if !groups.length && !paramHits.length && !variableHits.length}
       <p class="muted">Nothing in the imported iFlows uses “{whereUsed.searched}”{whereUsed.kind ? ` as ${whereUsed.kind}` : ''}.</p>
     {:else}
       {#if paramHits.length}
@@ -143,6 +198,15 @@
           {#each paramHits as i (i.iflow)}
             <h4>{labels.get(i.iflow) ?? i.name ?? i.iflow}</h4>
             {@render paramTable(i, whereUsed.searched)}
+          {/each}
+        </section>
+      {/if}
+      {#if variableHits.length}
+        <section class="param-hits">
+          <h3>Headers and properties <span class="muted small">whose name contains “{whereUsed.searched}”</span></h3>
+          {#each variableHits as i (i.iflow)}
+            <h4>{labels.get(i.iflow) ?? i.name ?? i.iflow}</h4>
+            {@render varTable(i, whereUsed.searched)}
           {/each}
         </section>
       {/if}
@@ -188,13 +252,14 @@
   .values { list-style: none; margin: 0; padding: 0 0 0 8px; border-left: 2px solid var(--border-soft); }
   .values li { padding: 1px 0; word-break: break-all; }
   .resolved { margin-left: 6px; color: var(--muted); }
+  .link-row { padding: 2px 0; word-break: break-all; }
   .trow { padding: 1px 0; }
   .cell { margin-right: 14px; }
   .cid { font-family: inherit; font-size: 10px; color: var(--muted); }
   summary { cursor: pointer; }
   summary h3 { display: inline; }
-  table.params { table-layout: fixed; }
-  table.params th:nth-child(1) { width: 30%; }
+  table.params, table.vars { table-layout: fixed; }
+  table.params th:nth-child(1), table.vars th:nth-child(1) { width: 30%; }
   table.params th:nth-child(2) { width: 30%; }
   .el { margin: 0 0 10px; padding-left: 8px; border-left: 2px solid var(--border-soft); }
   .name { font-weight: 600; }

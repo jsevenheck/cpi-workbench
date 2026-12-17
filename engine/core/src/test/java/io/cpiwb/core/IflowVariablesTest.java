@@ -39,13 +39,22 @@ class IflowVariablesTest {
     @Test
     void contentModifierRowsScriptsAndExpressions() throws Exception {
         Map<String, String> v = variables(iflow(index(), "Sender_Flow"));
-        assertEquals(Map.of(
-                "header:OrderId", "Content Modifier: Create / ",
-                "header:Temp*", "Content Modifier: Delete / ",
-                "header:X-Source", " / Content Modifier: SourceId from header (not set)",
-                "header:Region", " / enrich.groovy: getHeaders().get (not set)",
-                "property:SourceId", "Content Modifier: Create / headerTable",
-                "property:Enriched", "enrich.groovy: setProperty / "), v);
+        // A Delete is listed and sets nothing; a constant row's ${...} is text; an expression row is read after its
+        // {{parameter}} is resolved; header names ignore case as Camel does, property names do not.
+        assertEquals(new java.util.TreeMap<>(Map.ofEntries(
+                Map.entry("header:OrderId", "Content Modifier: Create / "),
+                Map.entry("header:Temp*", "Content Modifier: Delete / "),
+                Map.entry("header:Literal", "Content Modifier: Create / "),
+                Map.entry("header:FromParam", "Content Modifier: Create / "),
+                Map.entry("header:DeleteOnly", "Content Modifier: Delete / enrich.groovy: getHeader (not set)"),
+                Map.entry("header:X-Id", "enrich.groovy: setHeader / enrich.groovy: getHeader"),
+                Map.entry("header:X-Source", " / Content Modifier: SourceId from header (not set)"),
+                Map.entry("header:Region", " / enrich.groovy: getHeaders().get (not set)"),
+                Map.entry("property:SourceId", "Content Modifier: Create / Content Modifier: OrderId from expression"),
+                Map.entry("property:ParamProp", " / Content Modifier: FromParam from expression (not set)"),
+                Map.entry("property:Prop", "enrich.groovy: setProperty / "),
+                Map.entry("property:prop", " / enrich.groovy: getProperty (not set)"),
+                Map.entry("property:Enriched", "enrich.groovy: setProperty / "))), v);
         // A name built at run time ("Dyn_" + region) is not listed; a script that is not in the project is named.
         List<Object> unread = (List<Object>) iflow(index(), "Sender_Flow").get("scriptsUnread");
         assertEquals(1, unread.size());
@@ -77,6 +86,50 @@ class IflowVariablesTest {
         // A parameter without a value stays as written and is marked: another iFlow with the same name is no proof.
         assertEquals(true, links.stream().filter(l -> "{{AuditAddress}}".equals(l.get("address"))).findFirst().orElseThrow()
                 .get("unresolved"));
+    }
+
+    @Test
+    void anEmptyParameterConnectsNothing(@org.junit.jupiter.api.io.TempDir Path tmp) throws Exception {
+        Path src = Path.of(IflowVariablesTest.class.getResource("/iflow-links").toURI());
+        try (var files = java.nio.file.Files.walk(src)) {
+            for (Path f : files.toList()) {
+                Path to = tmp.resolve(src.relativize(f).toString());
+                if (java.nio.file.Files.isDirectory(f)) java.nio.file.Files.createDirectories(to);
+                else java.nio.file.Files.copy(f, to);
+            }
+        }
+        Path sender = tmp.resolve("iflows/Sender_Flow/src/main/resources/parameters.prop");
+        java.nio.file.Files.writeString(sender, java.nio.file.Files.readString(sender).replace("PD_Target=/orders/process", "PD_Target="));
+        Path receiver = tmp.resolve("iflows/Receiver_Flow/src/main/resources");
+        Path model = receiver.resolve("scenarioflows/integrationflow/Receiver_Flow.iflw");
+        java.nio.file.Files.writeString(model, java.nio.file.Files.readString(model).replace("/orders/process", "{{dest}}"));
+        java.nio.file.Files.writeString(receiver.resolve("parameters.prop"), "dest=\n");
+        List<Map<String, Object>> links = ((List<Object>) IflowIndex.index(tmp).get("links")).stream()
+                .map(o -> (Map<String, Object>) o).filter(l -> "ProcessDirect".equals(l.get("adapter"))).toList();
+        Map<String, Object> sent = links.stream().filter(l -> "{{PD_Target}}".equals(l.get("address"))).findFirst().orElseThrow();
+        Map<String, Object> received = links.stream().filter(l -> "{{dest}}".equals(l.get("address"))).findFirst().orElseThrow();
+        assertEquals("Sender_Flow -> ", ends(sent.get("from")) + " -> " + ends(sent.get("to")));
+        assertEquals(" -> Receiver_Flow", ends(received.get("from")) + " -> " + ends(received.get("to")));
+        assertEquals(true, sent.get("unresolved"));
+        assertEquals(true, received.get("unresolved"));
+    }
+
+    @Test
+    void stepsThatCannotBeReadMakeTheIflowsHeadersIncomplete(@org.junit.jupiter.api.io.TempDir Path tmp) throws Exception {
+        Path src = Path.of(IflowVariablesTest.class.getResource("/iflow-links").toURI());
+        try (var files = java.nio.file.Files.walk(src)) {
+            for (Path f : files.toList()) {
+                Path to = tmp.resolve(src.relativize(f).toString());
+                if (java.nio.file.Files.isDirectory(f)) java.nio.file.Files.createDirectories(to);
+                else java.nio.file.Files.copy(f, to);
+            }
+        }
+        Path model = tmp.resolve("iflows/Sender_Flow/src/main/resources/scenarioflows/integrationflow/Sender_Flow.iflw");
+        java.nio.file.Files.writeString(model, java.nio.file.Files.readString(model).replaceFirst("&lt;/row&gt;", "&lt;/broken&gt;"));
+        Map<String, Object> sender = iflow(IflowIndex.index(tmp), "Sender_Flow");
+        org.junit.jupiter.api.Assertions.assertNotNull(sender.get("error"));
+        // The parameters are still read: only the steps failed.
+        org.junit.jupiter.api.Assertions.assertFalse(((List<Object>) sender.get("parameters")).isEmpty());
     }
 
     private static String ends(Object list) {

@@ -52,6 +52,8 @@
     ? matchingParameters(shownIndex, whereUsed.searched) : []);
   // And headers and properties by name, also those only scripts use, unless Kind narrows the search.
   let variableHits = $derived(searching && !whereUsed.kind ? matchingVariables(shownIndex, whereUsed.searched) : []);
+  let unreadScripts = $derived(searching && !whereUsed.kind
+    ? shownIndex.flatMap((i) => (i.scriptsUnread ?? []).map((u) => ({ ...u, iflow: i.iflow }))) : []);
   let shownLinks = $derived(whereUsed.links.filter((l) => !whereUsed.iflow
     || [...l.from, ...l.to].some((e) => e.iflow === whereUsed.iflow)));
 </script>
@@ -59,6 +61,11 @@
 {#snippet places(iflow: string, list: VariablePlace[])}
   {#each list as p, n}{n ? ', ' : ''}<button class="link" onclick={() => show(iflow, p.node)} title="Show in the diagram">{p.name || p.element}</button>
     <span class="muted small">{p.how}</span>{/each}
+{/snippet}
+
+{#snippet notRead()}
+  <!-- A search finds headers and properties only in the scripts it could read: say which it could not. -->
+  {#each unreadScripts as u}<p class="muted small">Not read: {u.file}{u.step ? ` (${u.step})` : ''} in {labels.get(u.iflow) ?? u.iflow}: {u.error}</p>{/each}
 {/snippet}
 
 {#snippet varTable(i: IndexedIflow, q: string)}
@@ -91,8 +98,8 @@
                     <td class="mono">{@render marked(p.name, q)}
                       {#if p.unused}<span class="flag">unused</span>{/if}
                       {#if p.unresolved}<span class="flag warn">no value</span>{/if}
-                      {#if p.otherValues}<span class="flag" title={'Other values of this name:\n' + p.otherValues.map((o) =>
-                        `${labels.get(o.iflow) ?? o.iflow}: ${o.value}`).join('\n')}>{p.otherValues.length === 1 ? 'differs in 1 iFlow' : `differs in ${p.otherValues.length} iFlows`}</span>{/if}
+                      {#if p.otherValues}<details class="differs"><summary class="flag">{p.otherValues.length === 1 ? 'differs in 1 iFlow' : `differs in ${p.otherValues.length} iFlows`}</summary>
+                        <ul class="small">{#each p.otherValues as o}<li>{labels.get(o.iflow) ?? o.iflow}: <span class="mono">{o.value}</span></li>{/each}</ul></details>{/if}
                       {#if p.required}<span class="flag">required</span>{/if}
                       {#if p.type}<span class="muted small">{p.type.replace(/^xsd:/, '')}</span>{/if}
                       {#if p.description}<div class="muted small desc">{p.description}</div>{/if}</td>
@@ -157,14 +164,12 @@
         <h3>Parameters</h3>
         <p class="muted small">Externalized parameters (<code>{'{{'}name{'}}'}</code>) with their values from each export's
           <code>parameters.prop</code>, type and description from <code>parameters.propdef</code>. <b>Unused</b>: given a value or a definition, but nothing uses it. <b>No value</b>: used, but the export has no value for it.
-          <b>Differs</b>: another imported iFlow gives the same name another value (hover for the values); often intended.</p>
+          <b>Differs</b>: another imported iFlow gives the same name another value (open it for the values); often intended.</p>
         {#each shownIndex as i (i.iflow)}
           <h4>{labels.get(i.iflow) ?? i.name ?? i.iflow}</h4>
-          {#if i.error}<p class="err">{i.error}</p>
-          {:else if !i.parameters.length}<p class="muted small">No externalized parameters.</p>
-          {:else}
-            {@render paramTable(i, '')}
-          {/if}
+          {#if i.error}<p class="err">{i.error}</p>{/if}
+          {#if i.parameters.length}{@render paramTable(i, '')}
+          {:else if !i.error}<p class="muted small">No externalized parameters.</p>{/if}
         {/each}
       </section>
       <section>
@@ -173,8 +178,9 @@
           setting and the scripts' <code>getHeader</code>, <code>setHeader</code>, <code>getProperty</code>,
           <code>setProperty</code> calls with a literal name set or read each name. Scripts are read as text: a name built at
           run time is missing, a call in a comment counts. <b>Not set here</b>: read, but no step of this iFlow sets it.</p>
-        {#each shownIndex.filter((i) => i.variables?.length || i.scriptsUnread?.length) as i (i.iflow)}
+        {#each shownIndex.filter((i) => i.variables?.length || i.scriptsUnread?.length || i.error) as i (i.iflow)}
           <h4>{labels.get(i.iflow) ?? i.name ?? i.iflow}</h4>
+          {#if i.error}<p class="err">Incomplete: {i.error}</p>{/if}
           {@render varTable(i, '')}
           {#each i.scriptsUnread ?? [] as u}<p class="muted small">Not read: {u.file}{u.step ? ` (${u.step})` : ''}: {u.error}</p>{/each}
         {:else}<p class="muted small">No step sets or reads a header or property by name.</p>{/each}
@@ -190,8 +196,10 @@
         {:else}<p class="muted small">No ProcessDirect or JMS adapter.</p>{/each}
       </section>
     {:else if !groups.length && !paramHits.length && !variableHits.length}
-      <p class="muted">Nothing in the imported iFlows uses “{whereUsed.searched}”{whereUsed.kind ? ` as ${whereUsed.kind}` : ''}.</p>
+      <p class="muted">Nothing in the {unreadScripts.length ? 'files that could be read' : 'imported iFlows'} uses “{whereUsed.searched}”{whereUsed.kind ? ` as ${whereUsed.kind}` : ''}.</p>
+      {@render notRead()}
     {:else}
+      {@render notRead()}
       {#if paramHits.length}
         <section class="param-hits">
           <h3>Parameters <span class="muted small">whose name or value contains “{whereUsed.searched}”</span></h3>
@@ -270,6 +278,9 @@
   .kind, .flag { margin-left: 6px; font-family: inherit; font-size: 10px; padding: 0 4px; border-radius: 3px; border: 1px solid var(--border); color: var(--muted); }
   .desc { font-family: inherit; }
   .flag.warn { color: var(--warn); border-color: var(--warn); }
+  .differs { display: inline; }
+  .differs summary { display: inline; cursor: pointer; }
+  .differs ul { margin: 2px 0 2px 6px; padding-left: 12px; }
   mark { background: var(--changed-bg); color: inherit; }
   .err { color: var(--err); margin: 6px 14px; }
   .muted { color: var(--muted); }

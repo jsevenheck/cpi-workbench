@@ -22,6 +22,10 @@
         "probeOwnKept"
       ]
     },
-    "original properties back": true
+    "original properties back": {
+      "missing": [],
+      "extra": [],
+      "changed": []
+    }
   }
 }

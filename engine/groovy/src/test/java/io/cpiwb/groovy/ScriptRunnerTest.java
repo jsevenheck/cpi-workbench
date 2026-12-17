@@ -527,6 +527,26 @@ class ScriptRunnerTest {
         assertFalse(Json.write(typo).contains("groovy.xml.slurpersupport.NodeChld"), () -> Json.write(typo));
     }
 
+    /** A qualified name gets one hint, a name in a string none, each short name its own; GPathResult needs an import on 1.x. */
+    @Test
+    void movedClassHintsCountUsesNotText() throws Exception {
+        String json = Json.write(run("def processData(m) {\n  def a = new groovy.util.XmlSlurper()\n"
+                + "  m.setBody('groovy.util.XmlParser')\n  def b = new XmlSlurper(); def c = new XmlParser()\n  m\n}",
+                in("", List.of(), List.of()), null));
+        if (!V2) {
+            assertEquals(1, json.split("groovy.util.XmlSlurper is gone", -1).length - 1, json);
+            assertFalse(json.contains("groovy.util.XmlParser is gone"), "a string is no use: " + json);
+            assertTrue(json.contains("XmlSlurper is groovy.util.XmlSlurper here"), json);
+            assertTrue(json.contains("XmlParser is groovy.util.XmlParser here"), json);
+        }
+        String gpath = Json.write(run("def processData(m) { groovy.util.slurpersupport.GPathResult x = null\n"
+                + "  GPathResult y = null; m }", in("", List.of(), List.of()), null));
+        assertFalse(gpath.contains("GPathResult here, a default import"), gpath);
+        if (!V2) {
+            assertTrue(gpath.contains("add 'import groovy.util.slurpersupport.GPathResult'"), gpath);
+        }
+    }
+
     /** default before a case: Groovy 3 and later refuse it, so 1.x hints; strings, comments and nested brackets do not count. */
     @Test
     void aDefaultBeforeACaseIsFound() throws Exception {

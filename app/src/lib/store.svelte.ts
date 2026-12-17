@@ -775,7 +775,7 @@ export async function closeProject() {
 function resetWhereUsed() {
   whereUsedSeq++;
   indexSeq++;
-  Object.assign(whereUsed, { query: '', kind: '', iflow: '', hits: [], searched: '', index: [], error: '' });
+  Object.assign(whereUsed, { query: '', kind: '', iflow: '', hits: [], searched: '', index: [], links: [], error: '' });
 }
 
 export async function refreshFiles() {

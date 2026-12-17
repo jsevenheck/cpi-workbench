@@ -3,7 +3,7 @@ title: "A script's setProperties leaves a null value out as setProperty does, an
 author: Claude
 date: 2026-11-28
 branch: ccr-28ad8cbd-y1wrjm
-cost: { minutes: 70, tokens: 2705511 }
+cost: { minutes: 91, tokens: 3254963 }
 id: l-abb70199
 scope: repo
 status: active
@@ -42,6 +42,13 @@ touches:
 - Engine and shell dependencies were updated only where the tenant does not fix the version: Jackson for groovy-yaml / groovy-toml on 2.x (relocated, scripts cannot see it) and serde_json / pin-project-lite in the shell. Camel 3.14.7, Groovy, Saxon and the libraries in the tenant's versions stay.
 - The setProperties probe (Q-G7) first reset all properties with `setProperties([:])` before each case. On a tenant that also removes the runtime's own properties (message processing log and others) and can disturb the run, so each case now uses its own property names, the two cases that replace all properties run last, and the properties the step started with are put back at the end.
 - The probe is untyped (`def processData(message)`), so one file runs in a 1.x and a 2.x step; its simulator baseline is the same on both.
+An external review of PR #12 (2026-12-17) reproduced five defects in the new Where used analysis; fixed for 0.9.0:
+- Only an expression row's value counts as a Simple read, after its {{parameters}} are resolved (FlowSteps already resolves them in the rows). A constant row's ${...} is text. The raw headerTable/propertyTable settings of a Content Modifier are no longer scanned as text.
+- A Delete row stays listed under sets (its how says Delete, the name may be a pattern such as Temp*), but it does not count as setting the name: notSet = read and no set other than a Delete.
+- Header names are grouped ignoring case (Camel's headers are case-insensitive; both Groovy engines read X-Id as x-id); properties keep their case.
+- A ProcessDirect address or JMS queue whose parameter resolves to an empty value is its own unresolved link, shown as written; it never groups with another empty one.
+- Steps that cannot be read (iflow.steps returns an error record keyed by the model's path) become the iFlow's error in the index; parameters are still read. A search names scripts it could not read (tab and MCP warnings), so "nothing found" is not read as complete.
+- Switching projects resets whereUsed.links too.
 
 ## Watch out
 - SAP's implementation might throw instead. A tenant probe with `setProperties([a: '1', b: null])` settles it; then adjust the behaviour and the fidelity row.
@@ -81,6 +88,9 @@ In the code: app/vite.config.ts resolve.alias; app/package.json dompurify and ov
 - The manual test list (docs/manual-test.md) had no rows for a release's new features until checked; add rows when a feature lands, not at release time.
 
 In the code: probes/probe-message.groovy; probes/baseline-simulator/probe-message.groovy.json; probes/README.md step 10; plan Q-G7.
+- cargo test does not rebuild the main binary; run cargo build before mcp-smoke or a manual MCP check, or the old binary answers.
+
+In the code: IflowIndex.variables / endpoints / read, IflowVariablesTest (fixture iflow-links), WhereUsedView.svelte, tools.rs where_used.
 
 ## Tried and ruled out
 - A user's screenshot (Windows, dark theme, ~48k-line input, Live on, six runs in History) showed the XSLT output body in plain grey. In browser mode on Chromium the output was coloured in every case tried: light and dark theme, a 48,000-line input with `indent="yes"`, five Live previews in a row, and switching the output method text -> xml -> json -> xml.
@@ -92,3 +102,5 @@ In the code: probes/probe-message.groovy; probes/baseline-simulator/probe-messag
 - Java 8 -> 21 rules: 1.x and 2.x both run on Java 21 on a tenant (F48), so they are no difference between the steps.
 - A rule for Date.format / Date.parse (moved to groovy-dateutil in Groovy 2.5): a 2.x tenant has groovy-dateutil (F50), so it works.
 - Rules for other listed changes (intersect with a closure, -0.0, JavaBean naming, private fields in closures): not recognisable from the text without false alarms.
+- F06 (otherValues grows n × (n−1)) was left for a later release: it changes the index contract for Java, the tab and MCP. Recorded in plan §10.
+- Raising Camel 3.14.7 for its advisories: it is the tenant's version; SECURITY.md now says so and what the engines do not expose.

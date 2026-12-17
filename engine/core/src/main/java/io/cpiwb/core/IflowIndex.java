@@ -88,18 +88,19 @@ public final class IflowIndex {
             Properties values = new Properties();
             String error = e.error;
             try {
-                if (error == null) {
+                if (e.modelRead) {
                     values = values(projectRoot, e);
                     parameters = parameters(projectRoot, e, values);
                 }
             } catch (IOException | RuntimeException x) {
+                // The steps read the same parameters.prop: its error is the cause, not a second one.
                 String msg = "Cannot read the parameters: " + x.getMessage();
-                error = error == null ? msg : error + " " + msg;
+                error = e.modelRead ? msg : error + " " + msg;
             }
             List<Object> scriptsUnread = new ArrayList<>();
             out.add(Json.o().with("iflow", e.iflow).with("name", e.name).with("file", e.file).with("error", error)
                     .with("entries", e.entries).with("parameters", parameters)
-                    .with("variables", variables(projectRoot, e, scriptsUnread)).with("scriptsUnread", scriptsUnread));
+                    .with("variables", variables(projectRoot, e, values, scriptsUnread)).with("scriptsUnread", scriptsUnread));
             endpoints(e, values, links);
         }
         otherValues(out);
@@ -198,13 +199,26 @@ public final class IflowIndex {
      * runtime or a calling iFlow ({@code notSet}). Scripts that could not be read go to {@code unread}.
      */
     @SuppressWarnings("unchecked")
-    static List<Object> variables(Path projectRoot, IflowEntries e, List<Object> unread) {
+    static List<Object> variables(Path projectRoot, IflowEntries e, Properties values, List<Object> unread) {
         Map<String, Json.Obj> byName = new TreeMap<>();
+        // Camel compares header names ignoring case (both Groovy engines read X-Id as x-id); properties keep their case.
         java.util.function.BiFunction<String, String, Json.Obj> variable = (kind, name) -> byName.computeIfAbsent(
-                kind + "\u0000" + name, k -> Json.o().with("name", name).with("kind", kind)
+                kind + "\u0000" + (kind.equals("header") ? name.toLowerCase(Locale.ROOT) : name),
+                k -> Json.o().with("name", name).with("kind", kind)
                         .with("sets", new ArrayList<>()).with("reads", new ArrayList<>()));
+        // A Content Modifier's tables are read row by row below: only an expression row's value is Camel Simple.
+        java.util.Set<Object> modifiers = new java.util.HashSet<>();
+        for (Map<String, Object> step : e.steps) {
+            if ("contentModifier".equals(step.get("type"))) {
+                modifiers.add(step.get("id"));
+            }
+        }
         for (Json.Obj entry : e.entries) {
-            Matcher m = SIMPLE_REF.matcher(String.valueOf(entry.get("value")));
+            if (modifiers.contains(entry.get("element"))
+                    && ("headerTable".equals(entry.get("key")) || "propertyTable".equals(entry.get("key")))) {
+                continue;
+            }
+            Matcher m = SIMPLE_REF.matcher(resolve(String.valueOf(entry.get("value")), values));
             while (m.find()) {
                 use(variable.apply(m.group(1).startsWith("header") ? "header" : "property", m.group(2)), "reads",
                         entry.get("element"), entry.get("node"), entry.get("name"), String.valueOf(entry.get("key")));
@@ -222,10 +236,18 @@ public final class IflowIndex {
                         String name = String.valueOf(row.getOrDefault("name", "")).trim();
                         String action = String.valueOf(row.getOrDefault("action", "Create"));
                         if (!name.isEmpty()) {
+                            // A Delete removes (its name may be a pattern such as Temp*): listed, but it sets nothing.
                             use(variable.apply(kind, name), "sets", id, id, stepName, "Content Modifier: " + action);
                         }
                         String type = String.valueOf(row.getOrDefault("type", "")).toLowerCase(Locale.ROOT);
                         String value = String.valueOf(row.getOrDefault("value", "")).trim();
+                        if (type.equals("expression")) {
+                            Matcher m = SIMPLE_REF.matcher(value);
+                            while (m.find()) {
+                                use(variable.apply(m.group(1).startsWith("header") ? "header" : "property", m.group(2)), "reads",
+                                        id, id, stepName, "Content Modifier: " + name + " from expression");
+                            }
+                        }
                         if (!value.isEmpty() && (type.equals("header") || type.equals("property") || type.equals("exchangeproperty"))) {
                             use(variable.apply(type.equals("header") ? "header" : "property", value), "reads", id, id, stepName,
                                     "Content Modifier: " + name + " from " + type);
@@ -260,9 +282,16 @@ public final class IflowIndex {
         }
         List<Object> out = new ArrayList<>();
         for (Json.Obj v : byName.values()) {
-            out.add(v.with("notSet", ((List<Object>) v.get("sets")).isEmpty()));
+            boolean set = ((List<Object>) v.get("sets")).stream()
+                    .anyMatch(p -> !"Content Modifier: Delete".equals(((Map<String, Object>) p).get("how")));
+            out.add(v.with("notSet", !set && !((List<Object>) v.get("reads")).isEmpty()));
         }
         return out;
+    }
+
+    /** A setting with its {@code {{parameters}}} replaced by their values; one without a value stays as written. */
+    private static String resolve(String value, Properties values) {
+        return PARAM.matcher(value).replaceAll(r -> Matcher.quoteReplacement(values.getProperty(r.group(1).trim(), r.group())));
     }
 
     /** Adds a place that sets or reads a name, once per element and way. */
@@ -292,9 +321,13 @@ public final class IflowIndex {
             String written = String.valueOf(entry.get("value"));
             Matcher m = PARAM.matcher(written);
             String resolved = m.replaceAll(r -> Matcher.quoteReplacement(values.getProperty(r.group(1).trim(), r.group())));
-            Json.Obj link = links.computeIfAbsent(adapter + "\u0000" + resolved, k -> Json.o().with("adapter", adapter)
-                    .with("address", resolved).with("from", new ArrayList<>()).with("to", new ArrayList<>()));
-            if (PARAM.matcher(resolved).find()) {
+            // A parameter whose value is empty connects nothing: such an end stays on its own, as written.
+            boolean blank = resolved.isBlank();
+            String address = blank ? written : resolved;
+            String key = adapter + "\u0000" + address + (blank ? "\u0000" + e.iflow + "\u0000" + entry.get("element") : "");
+            Json.Obj link = links.computeIfAbsent(key, k -> Json.o().with("adapter", adapter)
+                    .with("address", address).with("from", new ArrayList<>()).with("to", new ArrayList<>()));
+            if (blank || PARAM.matcher(resolved).find()) {
                 // A parameter without a value: iFlows that share its name are not shown to be connected.
                 link.with("unresolved", true);
             }
@@ -302,7 +335,7 @@ public final class IflowIndex {
             List<Object> side = (List<Object>) link.get("receiver".equals(entry.get("direction")) ? "from" : "to");
             Json.Obj end = Json.o().with("iflow", e.iflow).with("element", entry.get("element")).with("node", entry.get("node"))
                     .with("name", entry.get("name"));
-            side.add(written.equals(resolved) ? end : end.with("written", written));
+            side.add(written.equals(address) ? end : end.with("written", written));
         }
     }
 
@@ -319,7 +352,7 @@ public final class IflowIndex {
 
     /** An iFlow's index entries, and its steps as {@code iflow.steps} reads them (Content Modifier rows, script files). */
     record IflowEntries(String iflow, String name, String file, String error, List<Json.Obj> entries, Path flowRoot,
-                        List<Map<String, Object>> steps) {
+                        List<Map<String, Object>> steps, boolean modelRead) {
     }
 
     @SuppressWarnings("unchecked")
@@ -329,8 +362,13 @@ public final class IflowIndex {
         // The files the script, mapping and schema steps use, as iflow.steps resolves them (also script collections).
         Map<String, Object> fileOf = new LinkedHashMap<>();
         Map<String, List<Map<String, Object>>> stepsOf = new LinkedHashMap<>();
+        Map<String, String> stepErrors = new LinkedHashMap<>(); // by the model's path: its steps could not be read
         for (Object o : (List<Object>) IflowImport.steps(projectRoot, files).get("steps")) {
             Map<String, Object> s = (Map<String, Object>) o;
+            if ("error".equals(s.get("type"))) {
+                stepErrors.put(String.valueOf(s.get("iflow")), String.valueOf(s.get("name")));
+                continue;
+            }
             stepsOf.computeIfAbsent(String.valueOf(s.get("iflow")), k -> new ArrayList<>()).add(s);
             if (s.get("file") != null) {
                 fileOf.put(s.get("iflow") + "\u0000" + s.get("id"), s.get("file"));
@@ -346,11 +384,12 @@ public final class IflowIndex {
                 file.requireReadable();
                 Json.Obj model = IflowModel.read(projectRoot, file.path(), Integer.MAX_VALUE);
                 entries(iflow, model, fileOf, entries);
-                out.add(new IflowEntries(iflow, (String) model.get("name"), path, null, entries, flowRoot,
-                        stepsOf.getOrDefault(iflow, List.of())));
+                // Steps that cannot be read would make the headers and properties look complete when they are not.
+                out.add(new IflowEntries(iflow, (String) model.get("name"), path, stepErrors.get(path), entries, flowRoot,
+                        stepsOf.getOrDefault(iflow, List.of()), true));
             } catch (Exception ex) {
                 out.add(new IflowEntries(iflow, null, path, "Cannot read the iFlow model: " + ex.getMessage(), entries, flowRoot,
-                        List.of()));
+                        List.of(), false));
             }
         }
         return out;

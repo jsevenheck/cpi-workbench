@@ -120,4 +120,8 @@ test('value mapping issues: several values for one lookup, empty fields; the sam
     'Row 3 has no source value.',
     'S4 / Plant = 1000 → Shop / Warehouse has 2 values (WH-A, WH-B); runs take the first.',
   ]);
+  // Two lookups whose fields only read alike when joined with " / " are two lookups, as the engine compares them.
+  const vm = (sourceAgency: string, sourceIdentifier: string, targetValue: string) => ({ sourceAgency, sourceIdentifier,
+    sourceValue: 'X', targetAgency: 'T', targetIdentifier: 'I', targetValue, rest: {} });
+  assert.deepEqual(valueMappingIssues([vm('A / B', 'C', '1'), vm('A', 'B / C', '2')]), []);
 });

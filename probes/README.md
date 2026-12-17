@@ -121,7 +121,8 @@ another error, note its text and line.
     → end; copy it as **Probe_Message_2** (address `/cpiwb/message2`) with a **2.x** script step and the same
     file. Post any body; the response is JSON, one entry per case with the probe's properties afterwards, or the
     exception. The two `setProperties` cases replace all properties, the runtime's too; the script puts the
-    original ones back at the end. The simulator's answer, the same on 1.x and 2.x, is
+    original ones back at the end (also after an exception) and reports, by name only, which are missing, extra or
+    changed afterwards: three empty lists mean they are back. The simulator's answer, the same on 1.x and 2.x, is
     `baseline-simulator/probe-message.groovy.json`.
 
 **Sending the requests.** With the runtime URL of the tenant (`https://<runtime host>/http`) and the

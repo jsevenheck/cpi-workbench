@@ -70,8 +70,9 @@
             <ul class="issues" aria-label="Value mapping checks">
               {#each vmIssues as issue}<li>{issue}</li>{/each}
             </ul>
-            <p class="note">On a tenant the group marked default answers a value with several targets (SAP Help); an
-              imported default comes first in this table.</p>
+            <p class="note">The simulator takes the first matching row. SAP Help documents a default for a value with
+              several targets, and an import puts the default first; which value a tenant's lookup returns is not
+              verified.</p>
           {/if}
         {:else if s.key === 'credentials'}
           <RowTable bind:rows={platform.credentials.rows} newRow={() => newPlatformRow('credentials')} addLabel={s.add} emptyText={s.empty} {onchange}

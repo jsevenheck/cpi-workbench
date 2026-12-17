@@ -106,22 +106,24 @@ const VM_FIELDS = ['sourceAgency', 'sourceIdentifier', 'sourceValue', 'targetAge
 
 /**
  * What a lookup in the table cannot answer plainly: a source value with several different targets for one target
- * pair (a run takes the first row and warns; on a tenant the group marked default answers, S52), and rows with an
+ * pair (a run takes the first row and warns; SAP documents a default for repeated values, S52, but which value
+ * getMappedValue returns on a tenant is not verified, Q-VM1), and rows with an
  * empty field. Checks of the table, not of a tenant.
  */
 export function valueMappingIssues(rows: ValueMappingRow[]): string[] {
   const issues: string[] = [];
-  const targets = new Map<string, string[]>();
+  // By the five fields themselves: a text key would join ("A / B", "C") and ("A", "B / C").
+  const targets = new Map<string, { label: string; values: string[] }>();
   rows.forEach((r, i) => {
     const empty = VM_FIELDS.filter((f) => !r[f].trim());
     if (empty.length) issues.push(`Row ${i + 1} has no ${empty.map((f) => VM_LABELS[f]).join(', ')}.`);
-    const key = `${r.sourceAgency} / ${r.sourceIdentifier} = ${r.sourceValue} → ${r.targetAgency} / ${r.targetIdentifier}`;
-    const list = targets.get(key) ?? [];
-    if (!list.includes(r.targetValue)) list.push(r.targetValue);
-    targets.set(key, list);
+    const key = JSON.stringify([r.sourceAgency, r.sourceIdentifier, r.sourceValue, r.targetAgency, r.targetIdentifier]);
+    const t = targets.get(key) ?? { label: `${r.sourceAgency} / ${r.sourceIdentifier} = ${r.sourceValue} → ${r.targetAgency} / ${r.targetIdentifier}`, values: [] };
+    if (!t.values.includes(r.targetValue)) t.values.push(r.targetValue);
+    targets.set(key, t);
   });
-  for (const [key, list] of targets) {
-    if (list.length > 1) issues.push(`${key} has ${list.length} values (${list.join(', ')}); runs take the first.`);
+  for (const { label, values } of targets.values()) {
+    if (values.length > 1) issues.push(`${label} has ${values.length} values (${values.join(', ')}); runs take the first.`);
   }
   return issues;
 }

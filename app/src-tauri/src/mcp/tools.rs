@@ -818,6 +818,14 @@ fn where_used(server: &Server, args: &Args) -> Result<Value, String> {
     // Headers and properties by name, also those only scripts use (as the tab does).
     if kind.is_none() {
         r["variables"] = json!(variables(&whereused::matching_variables(&index, query)));
+        // A name found in no script says nothing about scripts that could not be read: name them, as the tab does.
+        let unread: Vec<Value> = index.iter().flat_map(|i| i["scriptsUnread"].as_array().cloned().unwrap_or_default().into_iter()
+            .map(|u| json!(format!("{}: script {} not read: {}", i["iflow"].as_str().unwrap_or_default(), u["file"].as_str().unwrap_or_default(), u["error"].as_str().unwrap_or_default())))).collect();
+        if !unread.is_empty() {
+            let mut w = r["warnings"].as_array().cloned().unwrap_or_default();
+            w.extend(unread);
+            r["warnings"] = json!(w);
+        }
     }
     Ok(r)
 }

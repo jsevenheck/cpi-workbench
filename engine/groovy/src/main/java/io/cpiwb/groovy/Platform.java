@@ -114,8 +114,8 @@ public final class Platform {
             warnings.add("getMappedValue(" + sa + ", " + si + ", " + sv + ", " + ta + ", " + ti + ") matches "
                     + targets.size() + " rows of platform/value-mappings.json with different values ("
                     + String.join(", ", targets.stream().map(String::valueOf).distinct().toList()) + "); the first, "
-                    + targets.get(0) + ", is returned. On a tenant the group marked default answers; an imported "
-                    + "default comes first, otherwise the first row is an assumption (docs/fidelity.md).");
+                    + targets.get(0) + ", is returned. SAP documents a default for repeated values and an import puts it "
+                    + "first; which value a tenant returns is not verified (docs/fidelity.md).");
         }
         return targets.isEmpty() ? null : targets.get(0);
     }

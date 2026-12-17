@@ -683,9 +683,13 @@ public final class ScriptRunner {
         return sb.toString();
     }
 
-    /** XML classes that Groovy 4 (Script 2.x) only has in groovy.xml, no longer in the default-imported groovy.util. */
+    /**
+     * XML classes that Groovy 4 (Script 2.x) only has in groovy.xml, no longer in the default-imported groovy.util; a
+     * short name only, not the end of a qualified one (that has its own hint). GPathResult is not default-imported
+     * (it is in groovy.util.slurpersupport), so without an import neither version compiles it.
+     */
     private static final java.util.regex.Pattern MOVED_XML_CLASS =
-            java.util.regex.Pattern.compile("\\b(XmlSlurper|XmlParser|XmlNodePrinter|GPathResult)\\b");
+            java.util.regex.Pattern.compile("(?<![\\w.$])(XmlSlurper|XmlParser|XmlNodePrinter)\\b");
 
     /** Methods of SAP's v1 Message interface that neither its v2 interface nor a tenant's v2 class has (F49). */
     private static final java.util.regex.Pattern V1_ONLY_METHOD = java.util.regex.Pattern.compile(
@@ -711,8 +715,8 @@ public final class ScriptRunner {
     }
 
     private static void lint(String source, String apiVersion, List<Diagnostic> diags) {
-        String[] lines = source.split("\n", -1);
-        boolean movedClassReported = false;
+        // Read without strings and comments: a class name in a string is text, not a use.
+        String[] lines = blankStringsAndComments(source).split("\n", -1);
         java.util.Set<String> movedReported = new java.util.HashSet<>();
         for (int i = 0; i < lines.length; i++) {
             String l = lines[i].trim();
@@ -736,13 +740,14 @@ public final class ScriptRunner {
                 continue;
             }
             java.util.regex.Matcher m = MOVED_XML_CLASS.matcher(l);
-            if ("v1".equals(apiVersion) && !movedClassReported && m.find() && !imported(source, m.group(1))) {
+            while ("v1".equals(apiVersion) && m.find()) {
                 String cls = m.group(1);
-                diags.add(new Diagnostic(Diagnostic.Severity.INFO, cls + " is groovy.util." + ("GPathResult".equals(cls)
-                        ? "slurpersupport." : "") + cls + " here, a default import of Groovy 2.4. Groovy Script 2.x (Groovy 4) "
-                        + "has it only in groovy.xml: when you upgrade the step, add 'import groovy.xml." + ("GPathResult".equals(cls)
-                        ? "slurpersupport." : "") + cls + "' (Groovy 2.4 of 1.x does not have that name).", "lint", null, i + 1, 1));
-                movedClassReported = true;
+                if (!imported(source, cls) && movedReported.add(cls)) {
+                    diags.add(new Diagnostic(Diagnostic.Severity.INFO, cls + " is groovy.util." + cls + " here, a default "
+                            + "import of Groovy 2.4. Groovy Script 2.x (Groovy 4) has it only in groovy.xml: when you upgrade "
+                            + "the step, add 'import groovy.xml." + cls + "' (Groovy 2.4 of 1.x does not have that name).",
+                            "lint", null, i + 1, 1));
+                }
             }
             java.util.regex.Matcher v = V1_ONLY_METHOD.matcher(l);
             if ("v2".equals(apiVersion) && v.find()) {
@@ -893,6 +898,11 @@ public final class ScriptRunner {
                 .matcher(msg);
         if (!m.find()) {
             return "";
+        }
+        if ("v1".equals(apiVersion)) {
+            // Groovy 2.4 imports groovy.util by default, not groovy.util.slurpersupport.
+            return "GPathResult".equals(m.group(1)) ? " (Groovy 2.4 has it as groovy.util.slurpersupport.GPathResult: add "
+                    + "'import groovy.util.slurpersupport.GPathResult'; in Groovy Script 2.x it is groovy.xml.slurpersupport.GPathResult)" : "";
         }
         String pkg = "GPathResult".equals(m.group(1)) ? "groovy.xml.slurpersupport." : "groovy.xml.";
         return " (Groovy 4 moved it out of groovy.util: add 'import " + pkg + m.group(1) + "')";

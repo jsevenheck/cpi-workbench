@@ -313,6 +313,47 @@ if (process.env.CPIWB_IFLOW_ZIP) {
   await hit.locator('button.name').click();
   await page.locator('.diagram .details').waitFor({ timeout: 10000 }).catch(() => fail('a hit did not show the diagram'));
   if (!(await page.locator('.diagram .details').innerText()).includes('s4.example.com')) fail('the hit selected another element');
+  // 4b4) Where used regressions (re-review R01, R02). Two unresolved ends written alike are two links: the list keeps
+  // them and every other link (a Svelte key built from adapter and address alone failed the whole list). A search's
+  // warning survives an index answer that comes after it.
+  let releaseIndex = () => {};
+  let holdIndex = false;
+  await page.route(/\/rpc$/, async (route) => {
+    const body = route.request().postData() ?? '';
+    if (body.includes('"iflow.search"')) {
+      const response = await route.fetch();
+      const json = await response.json();
+      json.result.warnings = ['iflows/X/x.iflw: Cannot read iFlow model: test'];
+      return route.fulfill({ response, json }).catch(() => {});
+    }
+    if (!body.includes('"iflow.index"')) return route.continue().catch(() => {});
+    const response = await route.fetch();
+    const json = await response.json();
+    const end = (iflow) => [{ iflow, element: 'MessageFlow_' + iflow, node: 'Participant_' + iflow, name: 'PD' }];
+    json.result.links = [
+      { adapter: 'ProcessDirect', address: '{{PD_Target}}', from: end('A'), to: [], unresolved: true },
+      { adapter: 'ProcessDirect', address: '{{PD_Target}}', from: [], to: end('B'), unresolved: true },
+      { adapter: 'JMS', address: 'Q_ORDERS', from: end('A'), to: end('B') }];
+    if (holdIndex) await new Promise((r) => (releaseIndex = r));
+    await route.fulfill({ response, json }).catch(() => {});
+  });
+  await page.getByRole('tab', { name: 'Diagram', exact: true }).click();
+  await page.getByRole('tab', { name: 'Where used', exact: true }).click();
+  await page.getByRole('button', { name: '← Overview' }).click({ timeout: 3000 }).catch(() => {});
+  await page.waitForFunction(() => document.querySelectorAll('.wu .link-row').length === 3, null, { timeout: 10000 })
+    .catch(async () => fail('links with the same unresolved address: ' + (await page.locator('.wu .link-row').count()) + ' rows'));
+  holdIndex = true;
+  await page.getByRole('tab', { name: 'Diagram', exact: true }).click();
+  await page.getByRole('tab', { name: 'Where used', exact: true }).click(); // loads the index again, held
+  await page.getByLabel('Search the iFlows').fill('AbsentVar');
+  const warning = page.locator('.wu .err', { hasText: 'Cannot read iFlow model: test' });
+  await warning.waitFor({ timeout: 10000 }).catch(() => fail('the search warning is not shown'));
+  releaseIndex();
+  await page.waitForTimeout(1000);
+  if (!(await warning.count())) fail('a late index answer removed the search warning');
+  if (!(await page.locator('.wu', { hasText: 'files that could be read' }).count())) fail('an incomplete search claims nothing uses the name');
+  await page.unroute(/\/rpc$/);
+  await page.getByLabel('Search the iFlows').fill('');
   await page.getByRole('tab', { name: 'Groovy Script' }).click();
 }
 

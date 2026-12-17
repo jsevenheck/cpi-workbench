@@ -539,6 +539,12 @@ class ScriptRunnerTest {
             assertTrue(json.contains("XmlSlurper is groovy.util.XmlSlurper here"), json);
             assertTrue(json.contains("XmlParser is groovy.util.XmlParser here"), json);
         }
+        // A GString's ${...} is code; an import in a block comment imports nothing.
+        String gstring = Json.write(run("/*\nimport groovy.xml.XmlSlurper\n*/\ndef processData(m) {\n"
+                + "  m.setBody(\"${new XmlSlurper().getClass().name}\")\n  m\n}", in("", List.of(), List.of()), null));
+        if (!V2) {
+            assertTrue(gstring.contains("XmlSlurper is groovy.util.XmlSlurper here"), gstring);
+        }
         String gpath = Json.write(run("def processData(m) { groovy.util.slurpersupport.GPathResult x = null\n"
                 + "  GPathResult y = null; m }", in("", List.of(), List.of()), null));
         assertFalse(gpath.contains("GPathResult here, a default import"), gpath);

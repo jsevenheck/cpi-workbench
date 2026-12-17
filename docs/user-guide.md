@@ -205,15 +205,20 @@ come with the app; **Save** asks where to keep them, once a project is open. As 
     hold, each with the number of places that use it; a click searches for that value. Files are folded and listed
     by name (the path is the tooltip). Below, **Parameters** lists each iFlow's externalized parameters with value,
     type and description (`parameters.prop`, `parameters.propdef`), where they are used, and marks those that are
-    *unused* or have *no value*, and those another imported iFlow gives a different value (*differs*, the values
-    in the tooltip; often intended, e.g. one host name per partner). **Headers and properties** lists, per iFlow, which
-    steps set and read each name: Content Modifier rows, `${header.x}` and `${property.x}` in any setting, and the
+    *unused* or have *no value*, and those another imported iFlow gives a different value (*differs*, which opens
+    to list the values; often intended, e.g. one host name per partner). **Headers and properties** lists, per iFlow, which
+    steps set (or delete) and read each name: Content Modifier rows (a Delete row sets nothing; only an expression row
+    or body is read as Camel Simple, after its `{{parameters}}` are resolved), `${header.x}` and `${property.x}` in
+    any other setting (found as text, also where an adapter does not evaluate them), and the
     scripts' `getHeader`, `setHeader`, `getProperty` and `setProperty` calls with a literal name. Scripts are read as
     text, not run: a name built at run time is missing and a call in a comment counts. *Not set here* marks a name
     that is read but that no step of the iFlow sets (it comes from the sender, an adapter, the runtime or a calling
-    iFlow). **Links between iFlows** pairs each ProcessDirect address and JMS queue, `{{parameters}}` resolved and
+    iFlow). Header names are compared ignoring case, as Camel does; property names are not. A script that is not in the
+    project, or an iFlow whose steps cannot be read, is named, also below a search's result, which then only speaks
+    for the files that could be read. **Links between iFlows** pairs each ProcessDirect address and JMS queue, `{{parameters}}` resolved and
     compared exactly as written, with the iFlows that send there and those that receive from there; *no value* marks an address whose parameter
-    has no value, so a shared parameter name proves no connection. **← Overview** leaves a search; the iFlow picker narrows both views.
+    has no value or an empty one; such an address connects nothing and each end is listed on its own, as a shared
+    parameter name proves no connection. **← Overview** leaves a search; the iFlow picker narrows both views.
   * **Search**: type a host, a credential or key alias, a queue, a script file, a `{{parameter}}`, a header or
     property name or any value; it
     lists every step, adapter and Router route whose settings contain it, grouped by iFlow. A key name (`address`)

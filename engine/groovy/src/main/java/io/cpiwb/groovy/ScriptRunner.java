@@ -715,8 +715,10 @@ public final class ScriptRunner {
     }
 
     private static void lint(String source, String apiVersion, List<Diagnostic> diags) {
-        // Read without strings and comments: a class name in a string is text, not a use.
-        String[] lines = blankStringsAndComments(source).split("\n", -1);
+        // Read without strings and comments (a GString's ${...} code stays): a class name in a string is text, not a use,
+        // and an import in a comment imports nothing.
+        String code = blankStringsAndComments(source);
+        String[] lines = code.split("\n", -1);
         java.util.Set<String> movedReported = new java.util.HashSet<>();
         for (int i = 0; i < lines.length; i++) {
             String l = lines[i].trim();
@@ -742,7 +744,7 @@ public final class ScriptRunner {
             java.util.regex.Matcher m = MOVED_XML_CLASS.matcher(l);
             while ("v1".equals(apiVersion) && m.find()) {
                 String cls = m.group(1);
-                if (!imported(source, cls) && movedReported.add(cls)) {
+                if (!imported(code, cls) && movedReported.add(cls)) {
                     diags.add(new Diagnostic(Diagnostic.Severity.INFO, cls + " is groovy.util." + cls + " here, a default "
                             + "import of Groovy 2.4. Groovy Script 2.x (Groovy 4) has it only in groovy.xml: when you upgrade "
                             + "the step, add 'import groovy.xml." + cls + "' (Groovy 2.4 of 1.x does not have that name).",
@@ -857,19 +859,54 @@ public final class ScriptRunner {
                 i = blank(out, i, e < 0 ? s.length() : e + 2);
             } else if (s.startsWith("\"\"\"", i) || s.startsWith("'''", i)) {
                 int e = s.indexOf(s.substring(i, i + 3), i + 3);
-                i = blank(out, i, e < 0 ? s.length() : e + 3);
+                int end = e < 0 ? s.length() : e + 3;
+                blank(out, i, end);
+                if (s.charAt(i) == '"') {
+                    keepInterpolation(s, out, i, end);
+                }
+                i = end;
             } else if (s.charAt(i) == '"' || s.charAt(i) == '\'') {
                 char q = s.charAt(i);
                 int e = i + 1;
                 while (e < s.length() && s.charAt(e) != q && s.charAt(e) != '\n') {
                     e += s.charAt(e) == '\\' ? 2 : 1;
                 }
-                i = blank(out, i, Math.min(e + 1, s.length()));
+                int end = Math.min(e + 1, s.length());
+                blank(out, i, end);
+                if (q == '"') {
+                    keepInterpolation(s, out, i, end);
+                }
+                i = end;
             } else {
                 i++;
             }
         }
         return out.toString();
+    }
+
+    /**
+     * Puts back the code of a GString's {@code ${...}} parts, which runs like any other code; the braces are counted,
+     * a string inside such a part is kept as it is (a heuristic).
+     */
+    private static void keepInterpolation(String s, StringBuilder out, int from, int to) {
+        for (int i = s.indexOf("${", from); i >= 0 && i < to; i = s.indexOf("${", i + 1)) {
+            if (i > 0 && s.charAt(i - 1) == '\\') {
+                continue;
+            }
+            int depth = 0;
+            int j = i + 1;
+            for (; j < to; j++) {
+                char c = s.charAt(j);
+                if (c == '{') {
+                    depth++;
+                } else if (c == '}' && --depth == 0) {
+                    break;
+                }
+            }
+            for (int k = i + 2; k < Math.min(j, to); k++) {
+                out.setCharAt(k, s.charAt(k));
+            }
+        }
     }
 
     private static int blank(StringBuilder out, int from, int to) {

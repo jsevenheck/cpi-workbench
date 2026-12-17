@@ -49,7 +49,10 @@ export const whereUsed = $state({
   index: [] as IndexedIflow[],
   /** ProcessDirect addresses and JMS queues with the iFlows at both ends (engine `iflow.index`). */
   links: [] as Link[],
+  /** The index's error (iflow.index). */
   error: '',
+  /** The search's warnings or error (iflow.search), kept apart: a late index answer must not clear them. */
+  searchError: '',
 });
 
 // Each search and each index load counts up; a late answer whose count is not the latest is dropped (also after a
@@ -64,7 +67,7 @@ export async function searchIflows() {
   if (!app.project || (!query && !whereUsed.kind)) {
     whereUsed.hits = [];
     whereUsed.searched = '';
-    whereUsed.error = '';
+    whereUsed.searchError = '';
     return;
   }
   try {
@@ -72,9 +75,9 @@ export async function searchIflows() {
     if (seq !== whereUsedSeq) return;
     whereUsed.hits = r.hits;
     whereUsed.searched = query;
-    whereUsed.error = r.warnings?.join(' ') ?? '';
+    whereUsed.searchError = r.warnings?.join(' ') ?? '';
   } catch (e) {
-    if (seq === whereUsedSeq) whereUsed.error = (e as Error).message;
+    if (seq === whereUsedSeq) whereUsed.searchError = (e as Error).message;
   }
 }
 
@@ -775,7 +778,7 @@ export async function closeProject() {
 function resetWhereUsed() {
   whereUsedSeq++;
   indexSeq++;
-  Object.assign(whereUsed, { query: '', kind: '', iflow: '', hits: [], searched: '', index: [], links: [], error: '' });
+  Object.assign(whereUsed, { query: '', kind: '', iflow: '', hits: [], searched: '', index: [], links: [], error: '', searchError: '' });
 }
 
 export async function refreshFiles() {

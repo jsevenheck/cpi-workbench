@@ -206,7 +206,7 @@ public final class IflowIndex {
                 kind + "\u0000" + (kind.equals("header") ? name.toLowerCase(Locale.ROOT) : name),
                 k -> Json.o().with("name", name).with("kind", kind)
                         .with("sets", new ArrayList<>()).with("reads", new ArrayList<>()));
-        // A Content Modifier's tables are read row by row below: only an expression row's value is Camel Simple.
+        // A Content Modifier's tables and body are read from its step below: only an expression is Camel Simple.
         java.util.Set<Object> modifiers = new java.util.HashSet<>();
         for (Map<String, Object> step : e.steps) {
             if ("contentModifier".equals(step.get("type"))) {
@@ -214,8 +214,8 @@ public final class IflowIndex {
             }
         }
         for (Json.Obj entry : e.entries) {
-            if (modifiers.contains(entry.get("element"))
-                    && ("headerTable".equals(entry.get("key")) || "propertyTable".equals(entry.get("key")))) {
+            if (modifiers.contains(entry.get("element")) && ("headerTable".equals(entry.get("key"))
+                    || "propertyTable".equals(entry.get("key")) || "wrapContent".equals(entry.get("key")))) {
                 continue;
             }
             Matcher m = SIMPLE_REF.matcher(resolve(String.valueOf(entry.get("value")), values));
@@ -241,6 +241,9 @@ public final class IflowIndex {
                         }
                         String type = String.valueOf(row.getOrDefault("type", "")).toLowerCase(Locale.ROOT);
                         String value = String.valueOf(row.getOrDefault("value", "")).trim();
+                        if (action.equalsIgnoreCase("Delete")) {
+                            continue; // a Delete removes the name; the row's other cells are not evaluated
+                        }
                         if (type.equals("expression")) {
                             Matcher m = SIMPLE_REF.matcher(value);
                             while (m.find()) {
@@ -252,6 +255,14 @@ public final class IflowIndex {
                             use(variable.apply(type.equals("header") ? "header" : "property", value), "reads", id, id, stepName,
                                     "Content Modifier: " + name + " from " + type);
                         }
+                    }
+                }
+                // The body is Camel Simple only as an expression (the default of versions without a type, F38).
+                if ("expression".equals(config.get("bodyType"))) {
+                    Matcher m = SIMPLE_REF.matcher(String.valueOf(config.getOrDefault("body", "")));
+                    while (m.find()) {
+                        use(variable.apply(m.group(1).startsWith("header") ? "header" : "property", m.group(2)), "reads",
+                                id, id, stepName, "Content Modifier: body");
                     }
                 }
             } else if ("groovy".equals(step.get("type")) && step.get("file") != null) {
@@ -321,13 +332,15 @@ public final class IflowIndex {
             String written = String.valueOf(entry.get("value"));
             Matcher m = PARAM.matcher(written);
             String resolved = m.replaceAll(r -> Matcher.quoteReplacement(values.getProperty(r.group(1).trim(), r.group())));
-            // A parameter whose value is empty connects nothing: such an end stays on its own, as written.
+            // A parameter without a value, or with an empty one, connects nothing: two iFlows that share its name are
+            // no proof of a link, so each such end stays on its own, as written.
             boolean blank = resolved.isBlank();
+            boolean open = blank || PARAM.matcher(resolved).find();
             String address = blank ? written : resolved;
-            String key = adapter + "\u0000" + address + (blank ? "\u0000" + e.iflow + "\u0000" + entry.get("element") : "");
+            String key = adapter + "\u0000" + address + (open ? "\u0000" + e.iflow + "\u0000" + entry.get("element") : "");
             Json.Obj link = links.computeIfAbsent(key, k -> Json.o().with("adapter", adapter)
                     .with("address", address).with("from", new ArrayList<>()).with("to", new ArrayList<>()));
-            if (blank || PARAM.matcher(resolved).find()) {
+            if (open) {
                 // A parameter without a value: iFlows that share its name are not shown to be connected.
                 link.with("unresolved", true);
             }

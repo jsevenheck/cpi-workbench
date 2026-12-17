@@ -39,7 +39,8 @@ class IflowVariablesTest {
     @Test
     void contentModifierRowsScriptsAndExpressions() throws Exception {
         Map<String, String> v = variables(iflow(index(), "Sender_Flow"));
-        // A Delete is listed and sets nothing; a constant row's ${...} is text; an expression row is read after its
+        // A Delete is listed and sets nothing, and its other cells are not read (${property.Phantom}); a constant body
+        // (${property.LiteralBody}) and a constant row's ${...} are text; an expression row is read after its
         // {{parameter}} is resolved; header names ignore case as Camel does, property names do not.
         assertEquals(new java.util.TreeMap<>(Map.ofEntries(
                 Map.entry("header:OrderId", "Content Modifier: Create / "),
@@ -112,6 +113,31 @@ class IflowVariablesTest {
         assertEquals(" -> Receiver_Flow", ends(received.get("from")) + " -> " + ends(received.get("to")));
         assertEquals(true, sent.get("unresolved"));
         assertEquals(true, received.get("unresolved"));
+    }
+
+    /** The same parameter name on both sides, empty or without a value: two ends on their own, the JMS link kept. */
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"PD_Target=\n", ""})
+    void aSharedParameterWithoutAValueConnectsNothing(String value, @org.junit.jupiter.api.io.TempDir Path tmp) throws Exception {
+        Path src = Path.of(IflowVariablesTest.class.getResource("/iflow-links").toURI());
+        try (var files = java.nio.file.Files.walk(src)) {
+            for (Path f : files.toList()) {
+                Path to = tmp.resolve(src.relativize(f).toString());
+                if (java.nio.file.Files.isDirectory(f)) java.nio.file.Files.createDirectories(to);
+                else java.nio.file.Files.copy(f, to);
+            }
+        }
+        java.nio.file.Files.writeString(tmp.resolve("iflows/Sender_Flow/src/main/resources/parameters.prop"), value);
+        Path receiver = tmp.resolve("iflows/Receiver_Flow/src/main/resources");
+        Path model = receiver.resolve("scenarioflows/integrationflow/Receiver_Flow.iflw");
+        java.nio.file.Files.writeString(model, java.nio.file.Files.readString(model).replace("/orders/process", "{{PD_Target}}"));
+        java.nio.file.Files.writeString(receiver.resolve("parameters.prop"), value);
+        List<Map<String, Object>> links = ((List<Object>) IflowIndex.index(tmp).get("links")).stream()
+                .map(o -> (Map<String, Object>) o).toList();
+        List<String> pd = links.stream().filter(l -> "{{PD_Target}}".equals(l.get("address")))
+                .map(l -> ends(l.get("from")) + " -> " + ends(l.get("to")) + " " + l.get("unresolved")).sorted().toList();
+        assertEquals(List.of(" -> Receiver_Flow true", "Sender_Flow ->  true"), pd);
+        assertEquals(1, links.stream().filter(l -> "Q_ORDERS".equals(l.get("address"))).count());
     }
 
     @Test

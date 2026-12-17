@@ -54,6 +54,14 @@
   let variableHits = $derived(searching && !whereUsed.kind ? matchingVariables(shownIndex, whereUsed.searched) : []);
   let unreadScripts = $derived(searching && !whereUsed.kind
     ? shownIndex.flatMap((i) => (i.scriptsUnread ?? []).map((u) => ({ ...u, iflow: i.iflow }))) : []);
+  let openDiffers = $state(new Set<string>());
+  function toggleDiffers(key: string, open: boolean) {
+    const next = new Set(openDiffers);
+    if (open) next.add(key); else next.delete(key);
+    openDiffers = next;
+  }
+  // Some sources could not be read: a search answers only for the rest.
+  let incomplete = $derived(unreadScripts.length > 0 || !!whereUsed.searchError || shownIndex.some((i) => i.error));
   let shownLinks = $derived(whereUsed.links.filter((l) => !whereUsed.iflow
     || [...l.from, ...l.to].some((e) => e.iflow === whereUsed.iflow)));
 </script>
@@ -70,7 +78,7 @@
 
 {#snippet varTable(i: IndexedIflow, q: string)}
   <table class="vars">
-    <thead><tr><th>Header / property</th><th>Set in</th><th>Read in</th></tr></thead>
+    <thead><tr><th>Header / property</th><th>Set or deleted in</th><th>Read in</th></tr></thead>
     <tbody>
       {#each i.variables ?? [] as v (v.kind + v.name)}
         <tr>
@@ -98,8 +106,9 @@
                     <td class="mono">{@render marked(p.name, q)}
                       {#if p.unused}<span class="flag">unused</span>{/if}
                       {#if p.unresolved}<span class="flag warn">no value</span>{/if}
-                      {#if p.otherValues}<details class="differs"><summary class="flag">{p.otherValues.length === 1 ? 'differs in 1 iFlow' : `differs in ${p.otherValues.length} iFlows`}</summary>
-                        <ul class="small">{#each p.otherValues as o}<li>{labels.get(o.iflow) ?? o.iflow}: <span class="mono">{o.value}</span></li>{/each}</ul></details>{/if}
+                      {#if p.otherValues}<details class="differs" ontoggle={(e) => toggleDiffers(i.iflow + '\u0000' + p.name, (e.currentTarget as HTMLDetailsElement).open)}><summary class="flag">{p.otherValues.length === 1 ? 'differs in 1 iFlow' : `differs in ${p.otherValues.length} iFlows`}</summary>
+                        <!-- Built when opened: a package with many iFlows has many such lists. -->
+                        {#if openDiffers.has(i.iflow + '\u0000' + p.name)}<ul class="small">{#each p.otherValues as o}<li>{labels.get(o.iflow) ?? o.iflow}: <span class="mono">{o.value}</span></li>{/each}</ul>{/if}</details>{/if}
                       {#if p.required}<span class="flag">required</span>{/if}
                       {#if p.type}<span class="muted small">{p.type.replace(/^xsd:/, '')}</span>{/if}
                       {#if p.description}<div class="muted small desc">{p.description}</div>{/if}</td>
@@ -140,6 +149,7 @@
     {/if}
   </header>
   {#if whereUsed.error}<p class="err">{whereUsed.error}</p>{/if}
+  {#if searching && whereUsed.searchError}<p class="err">{whereUsed.searchError}</p>{/if}
 
   <div class="body">
     {#if !searching}
@@ -189,14 +199,14 @@
         <h3>Links between iFlows</h3>
         <p class="muted small">ProcessDirect addresses and JMS queues, <code>{'{{'}parameters{'}}'}</code> resolved, compared
           exactly as written: the iFlows whose receiver adapter sends there and whose sender adapter receives from there.</p>
-        {#each shownLinks as l (l.adapter + l.address)}
+        {#each shownLinks as l (JSON.stringify([l.adapter, l.address, l.from, l.to]))}
           <div class="link-row"><span class="kind">{l.adapter}</span> <span class="mono">{l.address}</span>{#if l.unresolved}<span
             class="flag warn" title="A parameter without a value in parameters.prop: iFlows that share its name need not be connected">no value</span>{/if}:
             {@render ends(l.from)} → {@render ends(l.to)}</div>
         {:else}<p class="muted small">No ProcessDirect or JMS adapter.</p>{/each}
       </section>
     {:else if !groups.length && !paramHits.length && !variableHits.length}
-      <p class="muted">Nothing in the {unreadScripts.length ? 'files that could be read' : 'imported iFlows'} uses “{whereUsed.searched}”{whereUsed.kind ? ` as ${whereUsed.kind}` : ''}.</p>
+      <p class="muted">Nothing in the {incomplete ? 'files that could be read' : 'imported iFlows'} uses “{whereUsed.searched}”{whereUsed.kind ? ` as ${whereUsed.kind}` : ''}.</p>
       {@render notRead()}
     {:else}
       {@render notRead()}

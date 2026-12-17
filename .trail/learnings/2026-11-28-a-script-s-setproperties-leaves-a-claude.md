@@ -3,7 +3,7 @@ title: "A script's setProperties leaves a null value out as setProperty does, an
 author: Claude
 date: 2026-11-28
 branch: ccr-28ad8cbd-y1wrjm
-cost: { minutes: 91, tokens: 3254963 }
+cost: { minutes: 101, tokens: 3335480 }
 id: l-abb70199
 scope: repo
 status: active
@@ -49,6 +49,12 @@ An external review of PR #12 (2026-12-17) reproduced five defects in the new Whe
 - A ProcessDirect address or JMS queue whose parameter resolves to an empty value is its own unresolved link, shown as written; it never groups with another empty one.
 - Steps that cannot be read (iflow.steps returns an error record keyed by the model's path) become the iFlow's error in the index; parameters are still read. A search names scripts it could not read (tab and MCP warnings), so "nothing found" is not read as complete.
 - Switching projects resets whereUsed.links too.
+Hermes's re-review of 6d1e4fb (R01–R06), all six held and were fixed:
+- Any address or queue whose parameter is missing or empty is its own link per iFlow and element (also with the same name on both sides); the tab keys links by adapter, address and both ends, not adapter + address.
+- whereUsed.searchError holds the search's warnings, whereUsed.error the index's: a late index answer cleared the search warning when they shared one field. A search with unread scripts, a search warning or an iFlow error says "files that could be read".
+- A Content Modifier's body is Simple only with bodyType expression; a Delete row reads none of its cells.
+- The "differs" list is built only when opened (many iFlows made tens of thousands of list items).
+- The migration lint keeps a GString's ${...} code and checks imports on the same blanked text, so a commented import imports nothing.
 
 ## Watch out
 - SAP's implementation might throw instead. A tenant probe with `setProperties([a: '1', b: null])` settles it; then adjust the behaviour and the fidelity row.
@@ -91,6 +97,7 @@ In the code: probes/probe-message.groovy; probes/baseline-simulator/probe-messag
 - cargo test does not rebuild the main binary; run cargo build before mcp-smoke or a manual MCP check, or the old binary answers.
 
 In the code: IflowIndex.variables / endpoints / read, IflowVariablesTest (fixture iflow-links), WhereUsedView.svelte, tools.rs where_used.
+- groovy.mjs 4b4 fakes iflow.index links and iflow.search warnings through page.route; it failed on the old UI (R01: 0 rows, R02: warning lost) and passes now.
 
 ## Tried and ruled out
 - A user's screenshot (Windows, dark theme, ~48k-line input, Live on, six runs in History) showed the XSLT output body in plain grey. In browser mode on Chromium the output was coloured in every case tried: light and dark theme, a 48,000-line input with `indent="yes"`, five Live previews in a row, and switching the output method text -> xml -> json -> xml.

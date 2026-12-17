@@ -16,13 +16,14 @@ of its version.
 - **Where used: headers and properties.** The overview lists, per iFlow, which steps set and read each header and
   property: Content Modifier rows, `${header.x}` / `${property.x}` in any setting, and the scripts' literal
   `getHeader`, `setHeader`, `getProperty` and `setProperty` calls (read as text, not run). A name read but set by no
-  step of the iFlow is marked *not set here*; a Delete row is listed but sets nothing, only an expression row's
-  `${...}` is a read (after its `{{parameters}}` are resolved), and header names ignore case as Camel does. A search
+  step of the iFlow is marked *not set here*; a Delete row is listed but sets nothing and reads nothing, only an expression row's or
+  body's `${...}` is a read (after its `{{parameters}}` are resolved), and header names ignore case as Camel does. A search
   also finds these names and names the scripts it could not read; an iFlow whose steps cannot be read says so. MCP:
   `variables` in `iflow_where_used`, and `warnings` for unread scripts in a search.
 - **Where used: links between iFlows.** Each ProcessDirect address and JMS queue, with `{{parameters}}` resolved,
   shows the iFlows that send there and those that receive from there, or that no imported iFlow is at one end; an
-  address whose parameter has no value, or an empty one, is marked and connects nothing. MCP: `links` in the `iflow_where_used` overview.
+  address whose parameter has no value, or an empty one, is marked and connects nothing, even when both iFlows use
+  the same parameter name. MCP: `links` in the `iflow_where_used` overview.
 - **Value Mapping checks.** A script run warns when `getMappedValue` matches rows of `platform/value-mappings.json`
   with different values, naming them and the one returned (the first); before, it took the first silently. The
   Platform tab lists such lookups and rows with an empty field below the Value Mapping table. Which value a tenant
@@ -31,7 +32,8 @@ of its version.
   `XmlParser`, `XmlNodePrinter`, `groovy.util.slurpersupport.*` and `groovy.xml.QName` also when imported or written in
   full, with the name Groovy 4 has, and a `switch` whose `default` is not the last branch (Groovy 3 and later refuse
   it). On 2.x, the compile error for one of the old names says the new one. Sources: the Groovy 3.0 and 4.0 release
-  notes. A class name in a string or comment no longer counts, a name written in full gets one hint, not two, and
+  notes. A class name in a string or comment no longer counts (code in a
+  GString's `${...}` does), an import in a comment imports nothing, a name written in full gets one hint, not two, and
   each short name gets its own. On 1.x, `GPathResult` without an import (not a default import) gets the 1.x name.
 
 ### Fixed

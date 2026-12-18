@@ -885,8 +885,8 @@ public final class ScriptRunner {
     }
 
     /**
-     * Puts back the code of a GString's {@code ${...}} parts, which runs like any other code; the braces are counted,
-     * a string inside such a part is kept as it is (a heuristic).
+     * Puts back the code of a GString's {@code ${...}} parts, which runs like any other code, with the strings and
+     * comments inside them blanked; the braces are counted (a heuristic: a brace in such an inner string counts too).
      */
     private static void keepInterpolation(String s, StringBuilder out, int from, int to) {
         for (int i = s.indexOf("${", from); i >= 0 && i < to; i = s.indexOf("${", i + 1)) {
@@ -903,8 +903,10 @@ public final class ScriptRunner {
                     break;
                 }
             }
-            for (int k = i + 2; k < Math.min(j, to); k++) {
-                out.setCharAt(k, s.charAt(k));
+            // The part's code, with its own strings and comments blanked in turn.
+            String inner = blankStringsAndComments(s.substring(i + 2, Math.min(j, to)));
+            for (int k = 0; k < inner.length(); k++) {
+                out.setCharAt(i + 2 + k, inner.charAt(k));
             }
         }
     }

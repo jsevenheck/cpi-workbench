@@ -140,6 +140,49 @@ class IflowVariablesTest {
         assertEquals(1, links.stream().filter(l -> "Q_ORDERS".equals(l.get("address"))).count());
     }
 
+    /** A part of an address or queue without a value: no link; with a value both sides meet (ProcessDirect and JMS). */
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource(delimiter = '|', value = {
+            "/orders/{{PD_Target}}|/orders/{{PD_Target}}|PD_Target=process|/orders/process|false",
+            "/orders/{{PD_Target}}|/orders/{{PD_Target}}|PD_Target=|/orders/{{PD_Target}}|true",
+            "/orders/{{PD_Target}}|/orders/|PD_Target=|/orders/{{PD_Target}}|true",
+            "Q_{{PD_Target}}|Q_{{PD_Target}}|PD_Target=|Q_{{PD_Target}}|true",
+            "Q_{{PD_Target}}|Q_{{PD_Target}}|PD_Target=X|Q_X|false"})
+    void anEmptyPartConnectsNothing(String sent, String received, String value, String address, boolean apart,
+                                    @org.junit.jupiter.api.io.TempDir Path tmp) throws Exception {
+        Path src = Path.of(IflowVariablesTest.class.getResource("/iflow-links").toURI());
+        try (var files = java.nio.file.Files.walk(src)) {
+            for (Path f : files.toList()) {
+                Path to = tmp.resolve(src.relativize(f).toString());
+                if (java.nio.file.Files.isDirectory(f)) java.nio.file.Files.createDirectories(to);
+                else java.nio.file.Files.copy(f, to);
+            }
+        }
+        boolean jms = sent.startsWith("Q_");
+        Path senderRes = tmp.resolve("iflows/Sender_Flow/src/main/resources");
+        Path receiverRes = tmp.resolve("iflows/Receiver_Flow/src/main/resources");
+        Path senderModel = senderRes.resolve("scenarioflows/integrationflow/Sender_Flow.iflw");
+        Path receiverModel = receiverRes.resolve("scenarioflows/integrationflow/Receiver_Flow.iflw");
+        String sm = java.nio.file.Files.readString(senderModel);
+        String rm = java.nio.file.Files.readString(receiverModel);
+        if (jms) {
+            sm = sm.replace("Q_ORDERS", sent);
+            rm = rm.replace("Q_ORDERS", received);
+        } else {
+            sm = sm.replace("{{PD_Target}}", sent);
+            rm = rm.replace("/orders/process", received);
+        }
+        java.nio.file.Files.writeString(senderModel, sm);
+        java.nio.file.Files.writeString(receiverModel, rm);
+        java.nio.file.Files.writeString(senderRes.resolve("parameters.prop"), value + "\n");
+        java.nio.file.Files.writeString(receiverRes.resolve("parameters.prop"), value + "\n");
+        List<String> found = ((List<Object>) IflowIndex.index(tmp).get("links")).stream().map(o -> (Map<String, Object>) o)
+                .filter(l -> (jms ? "JMS" : "ProcessDirect").equals(l.get("adapter")))
+                .filter(l -> address.equals(l.get("address")) || received.equals(l.get("address")))
+                .map(l -> ends(l.get("from")) + " -> " + ends(l.get("to"))).sorted().toList();
+        assertEquals(apart ? List.of(" -> Receiver_Flow", "Sender_Flow -> ") : List.of("Sender_Flow -> Receiver_Flow"), found);
+    }
+
     @Test
     void stepsThatCannotBeReadMakeTheIflowsHeadersIncomplete(@org.junit.jupiter.api.io.TempDir Path tmp) throws Exception {
         Path src = Path.of(IflowVariablesTest.class.getResource("/iflow-links").toURI());

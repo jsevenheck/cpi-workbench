@@ -332,11 +332,11 @@ public final class IflowIndex {
             String written = String.valueOf(entry.get("value"));
             Matcher m = PARAM.matcher(written);
             String resolved = m.replaceAll(r -> Matcher.quoteReplacement(values.getProperty(r.group(1).trim(), r.group())));
-            // A parameter without a value, or with an empty one, connects nothing: two iFlows that share its name are
-            // no proof of a link, so each such end stays on its own, as written.
-            boolean blank = resolved.isBlank();
-            boolean open = blank || PARAM.matcher(resolved).find();
-            String address = blank ? written : resolved;
+            // A parameter without a value, or with an empty one, connects nothing, also as a part of the address
+            // (/orders/{{x}} with x empty is not /orders/): each such end stays on its own, as written.
+            boolean open = resolved.isBlank() || PARAM.matcher(written).results()
+                    .anyMatch(r -> values.getProperty(r.group(1).trim(), "").isBlank());
+            String address = open ? written : resolved;
             String key = adapter + "\u0000" + address + (open ? "\u0000" + e.iflow + "\u0000" + entry.get("element") : "");
             Json.Obj link = links.computeIfAbsent(key, k -> Json.o().with("adapter", adapter)
                     .with("address", address).with("from", new ArrayList<>()).with("to", new ArrayList<>()));

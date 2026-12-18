@@ -215,9 +215,10 @@ come with the app; **Save** asks where to keep them, once a project is open. As 
     that is read but that no step of the iFlow sets (it comes from the sender, an adapter, the runtime or a calling
     iFlow). Header names are compared ignoring case, as Camel does; property names are not. A script that is not in the
     project, or an iFlow whose steps cannot be read, is named, also below a search's result, which then only speaks
-    for the files that could be read. **Links between iFlows** pairs each ProcessDirect address and JMS queue, `{{parameters}}` resolved and
+    for the files that could be read. A search that fails says so; one made while the parameters, headers and
+    properties are still being read says that too. **Links between iFlows** pairs each ProcessDirect address and JMS queue, `{{parameters}}` resolved and
     compared exactly as written, with the iFlows that send there and those that receive from there; *no value* marks an address whose parameter
-    has no value or an empty one; such an address connects nothing and each end is listed on its own, as a shared
+    has no value or an empty one, also as a part of the address; such an address connects nothing and each end is listed on its own, as a shared
     parameter name proves no connection. **← Overview** leaves a search; the iFlow picker narrows both views.
   * **Search**: type a host, a credential or key alias, a queue, a script file, a `{{parameter}}`, a header or
     property name or any value; it

@@ -53,6 +53,10 @@ export const whereUsed = $state({
   error: '',
   /** The search's warnings or error (iflow.search), kept apart: a late index answer must not clear them. */
   searchError: '',
+  /** The last search failed: no answer for the query shown (not the previous query's hits). */
+  searchFailed: false,
+  /** The index (parameters, headers, properties, links) is being read; a search cannot speak for them yet. */
+  indexLoading: false,
 });
 
 // Each search and each index load counts up; a late answer whose count is not the latest is dropped (also after a
@@ -68,6 +72,7 @@ export async function searchIflows() {
     whereUsed.hits = [];
     whereUsed.searched = '';
     whereUsed.searchError = '';
+    whereUsed.searchFailed = false;
     return;
   }
   try {
@@ -76,8 +81,14 @@ export async function searchIflows() {
     whereUsed.hits = r.hits;
     whereUsed.searched = query;
     whereUsed.searchError = r.warnings?.join(' ') ?? '';
+    whereUsed.searchFailed = false;
   } catch (e) {
-    if (seq === whereUsedSeq) whereUsed.searchError = (e as Error).message;
+    if (seq !== whereUsedSeq) return;
+    // The query in the field gets this answer: the previous query's hits must not stand for it.
+    whereUsed.hits = [];
+    whereUsed.searched = query;
+    whereUsed.searchFailed = true;
+    whereUsed.searchError = 'The search failed: ' + (e as Error).message;
   }
 }
 
@@ -85,6 +96,7 @@ export async function searchIflows() {
 export async function loadIflowIndex() {
   if (!app.project) return;
   const seq = ++indexSeq;
+  whereUsed.indexLoading = true;
   try {
     const r = await call('iflow.index');
     if (seq !== indexSeq) return;
@@ -93,6 +105,8 @@ export async function loadIflowIndex() {
     whereUsed.error = '';
   } catch (e) {
     if (seq === indexSeq) whereUsed.error = (e as Error).message;
+  } finally {
+    if (seq === indexSeq) whereUsed.indexLoading = false;
   }
 }
 
@@ -778,7 +792,7 @@ export async function closeProject() {
 function resetWhereUsed() {
   whereUsedSeq++;
   indexSeq++;
-  Object.assign(whereUsed, { query: '', kind: '', iflow: '', hits: [], searched: '', index: [], links: [], error: '', searchError: '' });
+  Object.assign(whereUsed, { query: '', kind: '', iflow: '', hits: [], searched: '', index: [], links: [], error: '', searchError: '', searchFailed: false, indexLoading: false });
 }
 
 export async function refreshFiles() {

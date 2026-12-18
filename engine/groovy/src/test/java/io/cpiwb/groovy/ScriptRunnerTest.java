@@ -545,6 +545,10 @@ class ScriptRunnerTest {
         if (!V2) {
             assertTrue(gstring.contains("XmlSlurper is groovy.util.XmlSlurper here"), gstring);
         }
+        // A string or comment inside ${...} is text again.
+        String inner = Json.write(run("def processData(m) {\n  m.setBody(\"${'groovy.util.XmlSlurper'}\")\n"
+                + "  m.setBody(\"${1 /* groovy.util.XmlParser */}\")\n  m\n}", in("", List.of(), List.of()), null));
+        assertFalse(inner.contains("is gone in Groovy Script 2.x"), inner);
         String gpath = Json.write(run("def processData(m) { groovy.util.slurpersupport.GPathResult x = null\n"
                 + "  GPathResult y = null; m }", in("", List.of(), List.of()), null));
         assertFalse(gpath.contains("GPathResult here, a default import"), gpath);

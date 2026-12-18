@@ -23,7 +23,9 @@ of its version.
 - **Where used: links between iFlows.** Each ProcessDirect address and JMS queue, with `{{parameters}}` resolved,
   shows the iFlows that send there and those that receive from there, or that no imported iFlow is at one end; an
   address whose parameter has no value, or an empty one, is marked and connects nothing, even when both iFlows use
-  the same parameter name. MCP: `links` in the `iflow_where_used` overview.
+  the same parameter name or the parameter is only a part of the address (`/orders/{{x}}`). A search that fails, or
+  that runs while the parameters, headers and properties are still being read, says so instead of reporting that
+  nothing uses the name. MCP: `links` in the `iflow_where_used` overview.
 - **Value Mapping checks.** A script run warns when `getMappedValue` matches rows of `platform/value-mappings.json`
   with different values, naming them and the one returned (the first); before, it took the first silently. The
   Platform tab lists such lookups and rows with an empty field below the Value Mapping table. Which value a tenant

@@ -3,7 +3,7 @@ title: "A script's setProperties leaves a null value out as setProperty does, an
 author: Claude
 date: 2026-11-28
 branch: ccr-28ad8cbd-y1wrjm
-cost: { minutes: 101, tokens: 3335480 }
+cost: { minutes: 109, tokens: 4097608 }
 id: l-abb70199
 scope: repo
 status: active
@@ -55,6 +55,11 @@ Hermes's re-review of 6d1e4fb (R01–R06), all six held and were fixed:
 - A Content Modifier's body is Simple only with bodyType expression; a Delete row reads none of its cells.
 - The "differs" list is built only when opened (many iFlows made tens of thousands of list items).
 - The migration lint keeps a GString's ${...} code and checks imports on the same blanked text, so a commented import imports nothing.
+Hermes's third review of a60fb63 (N01–N04), all four held and were fixed:
+- endpoints() checks each {{parameter}} of the written address: one without a value or with an empty value makes the end unresolved and its own link, shown as written (/orders/{{x}} with x= was /orders/ and linked).
+- The tab keeps searchFailed and indexLoading in the store: a failed search (also the first) shows its error, clears the previous hits and claims nothing; a search while the index loads says the parameters, headers and properties are still being read.
+- A GString's ${...} code is kept for the lint with its own strings and comments blanked.
+- The "differs" disclosure's open attribute follows the same set that decides whether its list is built.
 
 ## Watch out
 - SAP's implementation might throw instead. A tenant probe with `setProperties([a: '1', b: null])` settles it; then adjust the behaviour and the fidelity row.
@@ -98,6 +103,7 @@ In the code: probes/probe-message.groovy; probes/baseline-simulator/probe-messag
 
 In the code: IflowIndex.variables / endpoints / read, IflowVariablesTest (fixture iflow-links), WhereUsedView.svelte, tools.rs where_used.
 - groovy.mjs 4b4 fakes iflow.index links and iflow.search warnings through page.route; it failed on the old UI (R01: 0 rows, R02: warning lost) and passes now.
+- groovy.mjs 4b4 waits for the held index request to reach its hold point before releasing it, then for the visible text, not a fixed timeout.
 
 ## Tried and ruled out
 - A user's screenshot (Windows, dark theme, ~48k-line input, Live on, six runs in History) showed the XSLT output body in plain grey. In browser mode on Chromium the output was coloured in every case tried: light and dark theme, a 48,000-line input with `indent="yes"`, five Live previews in a row, and switching the output method text -> xml -> json -> xml.

@@ -61,7 +61,8 @@
     openDiffers = next;
   }
   // Some sources could not be read: a search answers only for the rest.
-  let incomplete = $derived(unreadScripts.length > 0 || !!whereUsed.searchError || shownIndex.some((i) => i.error));
+  let incomplete = $derived(unreadScripts.length > 0 || !!whereUsed.searchError || shownIndex.some((i) => i.error)
+    || !!whereUsed.error || whereUsed.indexLoading);
   let shownLinks = $derived(whereUsed.links.filter((l) => !whereUsed.iflow
     || [...l.from, ...l.to].some((e) => e.iflow === whereUsed.iflow)));
 </script>
@@ -106,7 +107,7 @@
                     <td class="mono">{@render marked(p.name, q)}
                       {#if p.unused}<span class="flag">unused</span>{/if}
                       {#if p.unresolved}<span class="flag warn">no value</span>{/if}
-                      {#if p.otherValues}<details class="differs" ontoggle={(e) => toggleDiffers(i.iflow + '\u0000' + p.name, (e.currentTarget as HTMLDetailsElement).open)}><summary class="flag">{p.otherValues.length === 1 ? 'differs in 1 iFlow' : `differs in ${p.otherValues.length} iFlows`}</summary>
+                      {#if p.otherValues}<details class="differs" open={openDiffers.has(i.iflow + '\u0000' + p.name)} ontoggle={(e) => toggleDiffers(i.iflow + '\u0000' + p.name, (e.currentTarget as HTMLDetailsElement).open)}><summary class="flag">{p.otherValues.length === 1 ? 'differs in 1 iFlow' : `differs in ${p.otherValues.length} iFlows`}</summary>
                         <!-- Built when opened: a package with many iFlows has many such lists. -->
                         {#if openDiffers.has(i.iflow + '\u0000' + p.name)}<ul class="small">{#each p.otherValues as o}<li>{labels.get(o.iflow) ?? o.iflow}: <span class="mono">{o.value}</span></li>{/each}</ul>{/if}</details>{/if}
                       {#if p.required}<span class="flag">required</span>{/if}
@@ -149,7 +150,7 @@
     {/if}
   </header>
   {#if whereUsed.error}<p class="err">{whereUsed.error}</p>{/if}
-  {#if searching && whereUsed.searchError}<p class="err">{whereUsed.searchError}</p>{/if}
+  {#if (searching || whereUsed.searchFailed) && whereUsed.searchError}<p class="err">{whereUsed.searchError}</p>{/if}
 
   <div class="body">
     {#if !searching}
@@ -205,10 +206,19 @@
             {@render ends(l.from)} → {@render ends(l.to)}</div>
         {:else}<p class="muted small">No ProcessDirect or JMS adapter.</p>{/each}
       </section>
+    {:else if whereUsed.searchFailed}
+      <p class="muted">No answer for “{whereUsed.searched}”: the search failed (above). Try again.</p>
     {:else if !groups.length && !paramHits.length && !variableHits.length}
-      <p class="muted">Nothing in the {incomplete ? 'files that could be read' : 'imported iFlows'} uses “{whereUsed.searched}”{whereUsed.kind ? ` as ${whereUsed.kind}` : ''}.</p>
+      {#if whereUsed.indexLoading}
+        <p class="muted">No setting of the iFlows contains “{whereUsed.searched}”; their parameters, headers and properties are still being read.</p>
+      {:else if whereUsed.error}
+        <p class="muted">No setting of the iFlows contains “{whereUsed.searched}”; their parameters, headers and properties could not be read (above).</p>
+      {:else}
+        <p class="muted">Nothing in the {incomplete ? 'files that could be read' : 'imported iFlows'} uses “{whereUsed.searched}”{whereUsed.kind ? ` as ${whereUsed.kind}` : ''}.</p>
+      {/if}
       {@render notRead()}
     {:else}
+      {#if whereUsed.indexLoading}<p class="muted small">Parameters, headers and properties are still being read; more may follow.</p>{/if}
       {@render notRead()}
       {#if paramHits.length}
         <section class="param-hits">

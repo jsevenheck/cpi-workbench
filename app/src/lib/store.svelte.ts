@@ -1,6 +1,6 @@
 import { EXAMPLES } from './examples';
 import type { IflowModel } from './iflowmodel';
-import type { IndexEntry, IndexedIflow } from './whereused';
+import type { IndexEntry, IndexedIflow, Link } from './whereused';
 import { addRun, type HistoryEntry } from './history';
 import { call, flowEngineCall, openProject, closeProject as closeEngineProject, availableProfiles, DEFAULT_PROFILE, EngineError, type Profile, type ProfileInfo } from './engine';
 import type { Diagnostic, FileEntry, GroovyResult, Row, XsltResult } from './types';
@@ -47,7 +47,16 @@ export const whereUsed = $state({
   /** The query the hits are for. */
   searched: '',
   index: [] as IndexedIflow[],
+  /** ProcessDirect addresses and JMS queues with the iFlows at both ends (engine `iflow.index`). */
+  links: [] as Link[],
+  /** The index's error (iflow.index). */
   error: '',
+  /** The search's warnings or error (iflow.search), kept apart: a late index answer must not clear them. */
+  searchError: '',
+  /** The last search failed: no answer for the query shown (not the previous query's hits). */
+  searchFailed: false,
+  /** The index (parameters, headers, properties, links) is being read; a search cannot speak for them yet. */
+  indexLoading: false,
 });
 
 // Each search and each index load counts up; a late answer whose count is not the latest is dropped (also after a
@@ -62,7 +71,8 @@ export async function searchIflows() {
   if (!app.project || (!query && !whereUsed.kind)) {
     whereUsed.hits = [];
     whereUsed.searched = '';
-    whereUsed.error = '';
+    whereUsed.searchError = '';
+    whereUsed.searchFailed = false;
     return;
   }
   try {
@@ -70,9 +80,15 @@ export async function searchIflows() {
     if (seq !== whereUsedSeq) return;
     whereUsed.hits = r.hits;
     whereUsed.searched = query;
-    whereUsed.error = r.warnings?.join(' ') ?? '';
+    whereUsed.searchError = r.warnings?.join(' ') ?? '';
+    whereUsed.searchFailed = false;
   } catch (e) {
-    if (seq === whereUsedSeq) whereUsed.error = (e as Error).message;
+    if (seq !== whereUsedSeq) return;
+    // The query in the field gets this answer: the previous query's hits must not stand for it.
+    whereUsed.hits = [];
+    whereUsed.searched = query;
+    whereUsed.searchFailed = true;
+    whereUsed.searchError = 'The search failed: ' + (e as Error).message;
   }
 }
 
@@ -80,13 +96,17 @@ export async function searchIflows() {
 export async function loadIflowIndex() {
   if (!app.project) return;
   const seq = ++indexSeq;
+  whereUsed.indexLoading = true;
   try {
-    const iflows = (await call('iflow.index')).iflows;
+    const r = await call('iflow.index');
     if (seq !== indexSeq) return;
-    whereUsed.index = iflows;
+    whereUsed.index = r.iflows;
+    whereUsed.links = r.links ?? [];
     whereUsed.error = '';
   } catch (e) {
     if (seq === indexSeq) whereUsed.error = (e as Error).message;
+  } finally {
+    if (seq === indexSeq) whereUsed.indexLoading = false;
   }
 }
 
@@ -304,7 +324,7 @@ export const flow = $state({
   /** The messages to gather: a splitter's result or bodies added by hand. */
   gather: { ...flowStepDefaults().gather, messages: [] as string[] },
   cmResult: null as any,
-  routerResult: null as null | { routes: RouteResult[]; taken: string; diagnostics: string[] },
+  routerResult: null as null | { routes: RouteResult[]; taken: string; diagnostics: Diagnostic[] },
   splitResult: null as any,
   filterResult: null as any,
   gatherResult: null as any,
@@ -772,7 +792,7 @@ export async function closeProject() {
 function resetWhereUsed() {
   whereUsedSeq++;
   indexSeq++;
-  Object.assign(whereUsed, { query: '', kind: '', iflow: '', hits: [], searched: '', index: [], error: '' });
+  Object.assign(whereUsed, { query: '', kind: '', iflow: '', hits: [], searched: '', index: [], links: [], error: '', searchError: '', searchFailed: false, indexLoading: false });
 }
 
 export async function refreshFiles() {

@@ -96,6 +96,33 @@ if (await compare.isEnabled()) {
   console.log('note: saxon-he-12 engine not running, comparison not tested');
 }
 
+// 1c) An output over Monaco's large-file limit (300,000 lines) is still coloured, as the input is.
+// Pasted, not typed: typing in Monaco closes the tags by itself.
+await page.getByRole('textbox', { name: 'XSLT mapping', exact: true }).focus();
+await page.keyboard.press('Control+A');
+await page.evaluate((text) => {
+  const data = new DataTransfer();
+  data.setData('text/plain', text);
+  document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+}, '<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:output indent="yes"/>'
+  + '<xsl:template match="/"><big><xsl:for-each select="1 to 300001"><x/></xsl:for-each></big></xsl:template></xsl:stylesheet>');
+await page.getByTitle('Run (Ctrl+Enter)').click();
+await page.locator('section.output .view-lines', { hasText: '<big>' }).waitFor({ timeout: 30000 })
+  .catch(async () => fail('the large XSLT output did not arrive: ' + (await page.locator('section.output').innerText()).slice(0, 300)));
+// A new editor for the output (as after another tab, or an error before): Monaco decides when a model is created.
+await page.locator('section.output').getByRole('tab', { name: /^Headers/ }).click();
+await page.locator('section.output').getByRole('tab', { name: /^Body/ }).click();
+await page.waitForTimeout(1000);
+const outputTokens = await page.locator('section.output .view-lines span span')
+  .evaluateAll((spans) => new Set(spans.map((e) => e.className)).size);
+if (outputTokens < 2) fail('a large XSLT output is not coloured');
+// Back to the example's mapping for the steps below.
+await page.getByRole('textbox', { name: 'XSLT mapping', exact: true }).focus();
+await page.keyboard.press('Control+Z');
+await page.keyboard.press('Control+Home'); // the step below clicks the editor's first line
+await page.getByTitle('Run (Ctrl+Enter)').click();
+await page.locator('section.output .view-lines', { hasText: 'SalesOrderBatch' }).waitFor({ timeout: 15000 });
+
 // 2) A compile error shows up with its line.
 await page.locator('section.mapping .view-lines').click({ position: { x: 40, y: 10 } }); // the element is as wide as the longest line
 await page.keyboard.press('Control+End');

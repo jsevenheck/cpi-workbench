@@ -21,7 +21,8 @@ Around the steps:
 - **iFlow import**: exported iFlows, Value Mappings and integration packages, into an open project or a new one.
   Each iFlow's steps open in their tabs with their settings and `{{parameters}}`.
 - **Diagram and Where used**: an imported iFlow drawn from its export's layout, and an offline overview of the
-  hosts, credentials, queues, files and parameters the iFlows use, with a search across all of them.
+  hosts, credentials, queues, files and parameters the iFlows use, where headers and properties are set and read,
+  and which iFlows call which through ProcessDirect or JMS, with a search across all of them.
 - **Checks while you work**: runtime comparison (Saxon 9.9 vs 12, Groovy 1.x vs 2.x), run history, Groovy
   migration hints and a fidelity indicator per step.
 - **Automation**: command-line engine jars and a built-in [MCP server](docs/mcp.md) for coding agents.

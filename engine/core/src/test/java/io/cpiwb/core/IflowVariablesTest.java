@@ -147,7 +147,9 @@ class IflowVariablesTest {
             "/orders/{{PD_Target}}|/orders/{{PD_Target}}|PD_Target=|/orders/{{PD_Target}}|true",
             "/orders/{{PD_Target}}|/orders/|PD_Target=|/orders/{{PD_Target}}|true",
             "Q_{{PD_Target}}|Q_{{PD_Target}}|PD_Target=|Q_{{PD_Target}}|true",
-            "Q_{{PD_Target}}|Q_{{PD_Target}}|PD_Target=X|Q_X|false"})
+            "Q_{{PD_Target}}|Q_{{PD_Target}}|PD_Target=X|Q_X|false",
+            "/orders/{{PD_Target}}|/orders/{{PD_Target}}|PD_Target={{Unset}}|/orders/{{PD_Target}}|true",
+            "/orders/{{PD_Target}}|/orders/{{PD_Target}}|PD_Target={{PD_Target}}|/orders/{{PD_Target}}|true"})
     void anEmptyPartConnectsNothing(String sent, String received, String value, String address, boolean apart,
                                     @org.junit.jupiter.api.io.TempDir Path tmp) throws Exception {
         Path src = Path.of(IflowVariablesTest.class.getResource("/iflow-links").toURI());

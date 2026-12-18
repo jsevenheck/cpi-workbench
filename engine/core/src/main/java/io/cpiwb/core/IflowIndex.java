@@ -334,7 +334,8 @@ public final class IflowIndex {
             String resolved = m.replaceAll(r -> Matcher.quoteReplacement(values.getProperty(r.group(1).trim(), r.group())));
             // A parameter without a value, or with an empty one, connects nothing, also as a part of the address
             // (/orders/{{x}} with x empty is not /orders/): each such end stays on its own, as written.
-            boolean open = resolved.isBlank() || PARAM.matcher(written).results()
+            // A value that is itself a {{parameter}} is not resolved further (one pass, as elsewhere): still open.
+            boolean open = resolved.isBlank() || PARAM.matcher(resolved).find() || PARAM.matcher(written).results()
                     .anyMatch(r -> values.getProperty(r.group(1).trim(), "").isBlank());
             String address = open ? written : resolved;
             String key = adapter + "\u0000" + address + (open ? "\u0000" + e.iflow + "\u0000" + entry.get("element") : "");

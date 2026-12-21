@@ -20,7 +20,7 @@ over stdio. Every engine can also serve HTTP on localhost (`serve --http <port>`
 browser mode. The main methods are:
 
 * `xslt.run` (explicit run), `xslt.preview` (automatic runs, separate configuration and cache without
-  reflexive Java functions), `xsd.validate`, `xpath.eval`, `split.run`, `filter.run`, `gather.run`, `convert.run`,
+  reflexive Java functions), `xsd.validate`, `xsd.infer` (a draft schema from samples), `xpath.eval`, `split.run`, `filter.run`, `gather.run`, `convert.run`,
   `encode.run`, `decode.run`, `digest.run` (XML engines),
 * `groovy.run`, `simple.eval`, `contentModifier.run` (Groovy engines); the Content Modifier keeps one
   exchange across XPath using single-use, project-bound continuations (`contentModifier.advance` and

@@ -355,17 +355,9 @@ Verification and quality:
 
 Features, for a later release:
 
-* **An XSD from sample XML** (owner's request, 2026-12-10; the owner's likely pick for the release after 0.9.0,
-  not decided). The XSD tab keeps validating and also derives a schema
-  from one or more XML samples, e.g. a payload or an XSLT output, as a draft to edit: CPI needs XSDs for Message
-  Mapping, the XML Validator and the XML ↔ CSV converter, and often only sample messages exist. Not derived from
-  an XSLT: its output depends on the input (`xsl:copy-of`, identity templates, computed names), so a schema read
-  from the stylesheet would be incomplete. Inference is heuristic: one sample makes everything required and
-  single, types are guessed from text (`00123`), `sequence` versus `choice` is a guess, and each namespace needs
-  its own file. Proposed: a small inferrer of our own in `engine/xml` (Trang's last release is from 2009 and
-  XMLBeans is large; either would have to build as a native image); first version with simple types,
-  `minOccurs` / `maxOccurs` from several samples, optional attributes and one namespace per file. Not CPI
-  behaviour, so no fidelity row; the UI calls the result a draft.
+* The derived draft XSD (Unreleased; [user guide](user-guide.md#xsd-and-xpath)) handles one namespace per schema:
+  samples whose elements use several namespaces would need one file per namespace with `xs:import`. Not derived
+  from an XSLT, whose output depends on its input (`xsl:copy-of`, identity templates, computed names).
 * Code signing and automatic update installation (§10.2); the manual update check exists.
 * Smaller Where used results for packages with many iFlows (review of 0.9.0, F06): each parameter lists every other
   iFlow's different value, so n iFlows with one name and n different values give n × (n − 1) entries; MCP's

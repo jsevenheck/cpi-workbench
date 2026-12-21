@@ -354,6 +354,13 @@ await page.locator('.tree .file', { hasText: 'invalid-salesorder/case.json' }).c
 await page.locator('.verdict', { hasText: 'Invalid' }).waitFor({ timeout: 10000 });
 if (!(await page.locator('.result').innerText()).includes('Item')) fail('xsd case diagnostics lack Item');
 
+// 6c) A draft schema derived from the case's document opens unsaved.
+await page.getByRole('button', { name: 'Derive from XML…' }).click();
+await page.getByRole('dialog').getByRole('button', { name: 'OK' }).click();
+await page.locator('.verdict', { hasText: 'Draft from 1 sample' }).waitFor({ timeout: 10000 })
+  .catch(() => fail('no derived draft'));
+if (!(await page.locator('h2', { hasText: 'schema.xsd (unsaved)' }).count())) fail('the draft is not an unsaved schema');
+
 // 6b) File tree context menu: copy, rename and delete a file.
 const menuOn = async (name) => {
   await page.locator('.tree .file', { hasText: name }).first().click({ button: 'right' });

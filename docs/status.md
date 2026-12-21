@@ -9,7 +9,7 @@ limits in [Fidelity](fidelity.md), and research evidence and future work in the 
 | Area | Implemented | Main limits |
 |---|---|---|
 | XSLT Mapping | Saxon-HE 9.9 and 12, typed parameter binding, `hci:` functions, project-local includes, JDK `java:` calls, error locations | Not Saxon-EE: no schema awareness or streaming; HE 9.9 lacks higher-order functions and dynamic evaluation. Reflexive Java calls require an explicit Run (including when used in a module). Java argument conversion is partial; project jars are not available to XSLT. |
-| XSD and XPath | XML Schema 1.0 validation; XPath 3.1 (Saxon) and 1.0 (JDK), namespaces, result locations, XPath at cursor and session history | CPI's XML Validator implementation is unverified (Q-V1). Entity references disable the UI's text-based node locations. |
+| XSD and XPath | XML Schema 1.0 validation; a draft XSD derived from sample XML (UI and MCP); XPath 3.1 (Saxon) and 1.0 (JDK), namespaces, result locations, XPath at cursor and session history | CPI's XML Validator implementation is unverified (Q-V1). The derived XSD is a heuristic draft (types guessed, occurrences only from the samples, one namespace per schema, `xsi:type` not reflected), not CPI behaviour. Entity references disable the UI's text-based node locations. |
 | Groovy Script | 1.x on Groovy 2.4.21; 2.x on 4.0.29; both on Camel 3.14.7 and Java 21, UTC and `en_US`; clean-room Script APIs, a stream body as Camel's `InputStreamCache` (F49), diagnostics, MPL, console and API call log | No sandbox. SAP-internal classes and some extension APIs are unavailable. `ScriptLogger` output destination on CPI is unknown. |
 | Message Mapping functions | Single-value and per-context calls, `MappingContext`, `Output`, function picker and context editor | No graphical `.mmap` execution. Single-value functions run once with the supplied arguments, not automatically once per queue value. Marker identity semantics remain an assumption (Q-M1). |
 | Platform mocks | Secure Store, Value Mapping, Partner Directory, Keystore and number ranges; Groovy input tables, attachments and SOAP headers | Test data only. Fixed OAuth2 tokens, number ranges per run, no Data Store API. Keystore and advanced platform fields use files. |
@@ -19,7 +19,7 @@ limits in [Fidelity](fidelity.md), and research evidence and future work in the 
 | CPI Helper hand-over | Pasted links/JSON, browser-mode links, opt-in desktop receiver with confirmation and malformed-body warnings | Plugin format is undocumented. Browser URL and unpacking limits apply; large traced bodies may already be cut off upstream (Q-T3). Receiver imports never run code automatically. |
 | CLI and debugging | The engine jars run a mapping, script, schema or XPath from a terminal; a script stops at breakpoints when its engine jar runs under JDWP (`docs/debugging.md`) | Breakpoints were tried with jdb only, not in an IDE, and the app has no debugger. |
 | Regression tests (internal) | `case.json` cases in `testdata/regression-project/tests` run on all four engines in CI ([format](test-cases.md)): expected bodies/headers/properties, `expect.ignore`, mapping-function arguments, JUnit XML (`test --junit`) | Not a user feature (2026-11-17). The JUnit report follows Maven Surefire's layout and has not been tried with a CI reporter. |
-| MCP | Thirteen tools, one project or a workspace of projects (`--workspace`, `open_project`), project files, iFlow import, where-used search and overview as in the app, the iFlow diagram as text, script function lists read from the text, source-derived reference, `develop_step` prompt, run chaining by `runId` with `brief` results | Separate process from the UI. Same code-execution privileges as the engines; result handles are bounded and process-local. A run over the 64 MiB run cache gets no `runId`; a result over the 1 MiB preview has its longest lists cut. |
+| MCP | Fourteen tools, one project or a workspace of projects (`--workspace`, `open_project`), project files, iFlow import, where-used search and overview as in the app, the iFlow diagram as text, script function lists read from the text, source-derived reference, `develop_step` prompt, run chaining by `runId` with `brief` results | Separate process from the UI. Same code-execution privileges as the engines; result handles are bounded and process-local. A run over the 64 MiB run cache gets no `runId`; a result over the 1 MiB preview has its longest lists cut. |
 | Distribution | All-in-one Windows x64 and macOS Apple Silicon installers, engine jars, manual update check | No code signing/notarization or automatic update installation. No current Linux installer or Intel Mac build. |
 
 ## Evidence and automated coverage
@@ -74,7 +74,7 @@ regression coverage. Node tests do not exercise `DOMParser`; check Edge and Fire
 
 ## Open verification and next work
 
-Feature candidates for later releases (among them an XSD derived from sample XML) are listed in
+Feature candidates for later releases are listed in
 [plan §10](plan.md#10-roadmap), together with this list.
 
 1. Complete the [manual release checks](manual-test.md), particularly macOS installation/WKWebView,

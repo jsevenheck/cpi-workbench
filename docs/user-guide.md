@@ -99,6 +99,14 @@ come with the app; **Save** asks where to keep them, once a project is open. As 
 * **XSD** validates a document against a schema; **XPath** evaluates an expression (3.1 by default, or 1.0).
   Both run with **▶ Run** (Ctrl+Enter). XSD validation uses the JDK's validator, so it has no
   *Runtime* choice; for XPath the runtime picks the Saxon version of XPath 3.1 (1.0 runs on the JDK).
+* **Derive from XML…** in the XSD tab drafts a schema from the XML document; in a project the dialog also takes
+  further samples, project files or folders (their `.xml` files) separated by commas. The draft replaces the schema
+  pane as an unsaved file (**Save** asks for a name). It is a guess of CPI Workbench's own: an element or attribute
+  is required unless a sample lacks it, repeatable only if a sample repeats it, types come from the values
+  (`integer`, `decimal`, `boolean`, `date`, `dateTime`, else `string`; leading zeros stay a string), child order
+  becomes a sequence unless the samples disagree (then a repeating choice), and all elements must be in the root's
+  namespace or, below a namespaced root, in none. The draft is checked against every sample. Review it before you
+  use it for a Message Mapping, an XML Validator or a CSV converter.
 * In the **XPath** tab, the nodes an expression selects are marked in the document, and a result with ↗
   shows its place. Edit the document and the marks go until the next run. **XPath at cursor** writes the
   XPath of the element or attribute at the cursor, for that node (with positions where siblings share the

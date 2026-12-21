@@ -64,7 +64,7 @@ travels through an iFlow (steps in order, a Router's routes and conditions, adap
 a host, credential, queue or {{parameter}} is used. Read the input \
 message, the iFlow's scripts and mappings with read_file; write the step and run it with run_xslt, run_groovy, \
 validate_xsd, evaluate_xpath or run_flow_step, passing the source inline (mapping, script, schema, step) until the \
-result is right. To find how a step should be configured, run variants of it on the same input: a changed copy of \
+result is right. derive_xsd drafts a schema from sample messages. To find how a step should be configured, run variants of it on the same input: a changed copy of \
 an iFlow step's config as run_flow_step's step, a changed script or mapping inline. A run that produces a message returns a runId: pass it as messageFrom to the next step instead \
 of copying the body (body, headers and properties flow on as in an iFlow; a Splitter's messages are runId/1, \
 runId/2, …; a Gather takes messagesFrom). Long bodies come back shortened (bodyShortened), and a body the step \

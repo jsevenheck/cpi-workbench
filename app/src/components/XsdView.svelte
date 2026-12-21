@@ -2,7 +2,7 @@
   import Gutter from './Gutter.svelte';
   import { paneSizes, paneColumns } from '../lib/split.svelte';
   import Editor from './Editor.svelte';
-  import { app, xsd, xslt, runXsd, saveSchema, saveSchemaAs, savingEditor, saveInput, closeInput, closeEditorFile } from '../lib/store.svelte';
+  import { app, xsd, xslt, runXsd, deriveSchema, saveSchema, saveSchemaAs, savingEditor, saveInput, closeInput, closeEditorFile } from '../lib/store.svelte';
 
   const panes = paneSizes('xsd', [1, 1]);
 
@@ -41,17 +41,26 @@
       {#if xsd.schemaPath || xsd.casePath || xsd.schema}<button class="close-file" onclick={() => closeEditorFile('xsd')}
         title="Close this file (it stays on disk)" aria-label="Close file">×</button>{/if}
       <div class="spacer"></div>
+      <button class="small" onclick={deriveSchema} disabled={xsd.running} title="Derive a draft schema from the XML document (and, in a project, more sample files); it opens unsaved">Derive from XML…</button>
       <button class="small" onclick={saveSchema} disabled={!app.project || savingEditor.xsd}>Save</button>
       <button class="small" onclick={saveSchemaAs} disabled={!app.project || savingEditor.xsd} title="Save under a new name; the open file stays as it is">Save as…</button>
     </header>
     <div class="body schema">
       {#if !xsd.schema.trim()}
-        <p class="hint">Open an .xsd from the project or paste a schema here. Includes and imports resolve inside the project folder.</p>
+        <p class="hint">Open an .xsd from the project, paste a schema here or derive a draft from sample XML. Includes and imports resolve inside the project folder.</p>
       {/if}
       <Editor bind:value={xsd.schema} language="xml" markers={markers} onrun={runXsd} onsave={saveSchema} label="XML schema" />
     </div>
     <div class="result">
-      {#if xsd.result}
+      {#if xsd.result?.derived !== undefined}
+        <div class="verdict" class:ok={xsd.result.ok} class:bad={!xsd.result.ok}>
+          {xsd.result.ok ? `✓ Draft from ${xsd.result.derived} sample${xsd.result.derived === 1 ? '' : 's'}` : '✕ No draft'}
+          <span class="muted">· {xsd.result.timing.totalMs.toFixed(1)} ms · derived by CPI Workbench, not by CPI</span>
+        </div>
+        {#each xsd.result.diagnostics as d}
+          <div class="d {d.severity}"><b>{d.severity}</b>: {d.message}</div>
+        {/each}
+      {:else if xsd.result}
         <div class="verdict" class:ok={xsd.result.valid} class:bad={!xsd.result.valid}>
           {xsd.result.ok ? (xsd.result.valid ? '✓ Valid' : '✕ Invalid') : '✕ Schema error'}
           <span class="muted">· {xsd.result.timing.totalMs.toFixed(1)} ms · XML Schema 1.0 (JDK validator)</span>

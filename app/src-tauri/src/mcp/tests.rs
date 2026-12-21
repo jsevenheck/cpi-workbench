@@ -169,7 +169,7 @@ fn legacy_handshake_negotiates_the_version() {
     assert_eq!(by_id(&msgs, 3)["result"], json!({}));
     let list = &by_id(&msgs, 4)["result"];
     assert!(list.get("resultType").is_none() && list.get("ttlMs").is_none(), "legacy results stay legacy: {list}");
-    assert_eq!(list["tools"].as_array().unwrap().len(), 13);
+    assert_eq!(list["tools"].as_array().unwrap().len(), 14);
 }
 
 #[test]
@@ -242,12 +242,12 @@ fn protocol_errors() {
 fn tool_definitions_follow_the_spec() {
     let tools = tools::definitions();
     let names: Vec<&str> = tools.iter().map(|t| t["name"].as_str().unwrap()).collect();
-    assert_eq!(names, ["project_info", "open_project", "read_file", "run_xslt", "run_groovy", "validate_xsd", "evaluate_xpath", "run_flow_step",
+    assert_eq!(names, ["project_info", "open_project", "read_file", "run_xslt", "run_groovy", "validate_xsd", "derive_xsd", "evaluate_xpath", "run_flow_step",
         "save_file", "import_iflow", "iflow_where_used", "iflow_diagram", "reference"]);
     // Only tools that cannot run code are read-only: XSLT's java: calls and Groovy can (JavaExtensions).
     let read_only: Vec<&str> = tools.iter().filter(|t| t["annotations"]["readOnlyHint"] == true)
         .map(|t| t["name"].as_str().unwrap()).collect();
-    assert_eq!(read_only, ["project_info", "read_file", "validate_xsd", "evaluate_xpath", "iflow_where_used", "iflow_diagram", "reference"]);
+    assert_eq!(read_only, ["project_info", "read_file", "validate_xsd", "derive_xsd", "evaluate_xpath", "iflow_where_used", "iflow_diagram", "reference"]);
     // Writing tools say so, so that a client can ask before they run; tools that run code keep the defaults.
     for name in ["save_file", "import_iflow"] {
         let a = &tools.iter().find(|t| t["name"] == name).unwrap()["annotations"];
@@ -1109,6 +1109,12 @@ fn runs_chain_by_id() {
         <xs:element name='Order'><xs:complexType><xs:sequence><xs:element name='Item' type='xs:string' maxOccurs='unbounded'/>\
         </xs:sequence><xs:attribute name='id'/></xs:complexType></xs:element></xs:schema>" }));
     assert_eq!(v["valid"], true, "{v}");
+    // A draft schema from the XSLT's output and a body given here.
+    let d = c.ok("derive_xsd", json!({ "samplesFrom": r1, "samples": ["<Order><Item>a</Item><Note/></Order>"] }));
+    let draft = d["schema"].as_str().unwrap_or_else(|| panic!("no schema: {d}"));
+    assert!(draft.contains("<xs:element name=\"Note\" minOccurs=\"0\" type=\"xs:string\"/>"), "{draft}");
+    assert_eq!(d["samples"], 2, "{d}");
+    assert!(c.err("derive_xsd", json!({})).contains("Give samples"));
     let r2 = id(&v);
     // Content Modifier on it: XPath from the body, the header from the XSLT run still there, one property given here.
     let cm = c.ok("run_flow_step", json!({ "messageFrom": r2, "properties": { "Channel": "WEB" },

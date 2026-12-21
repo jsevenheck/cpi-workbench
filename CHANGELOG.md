@@ -6,6 +6,15 @@ of its version.
 
 ## [Unreleased]
 
+### Added
+
+- **A draft XSD from sample XML.** *Derive from XML…* in the XSD tab derives a schema from the XML document and, in
+  a project, further sample files or folders; the draft opens unsaved. Occurrences (optional, repeatable) and
+  attributes come from the samples, types are guessed from the values (`00123` stays a string), the child order
+  becomes a sequence unless the samples disagree (then a repeating choice, with a warning), and one namespace per
+  schema; the draft is checked against every sample. A heuristic of CPI Workbench's own, not CPI behaviour. MCP:
+  `derive_xsd` (samples, runIds or project paths).
+
 ## [0.9.0] - 2026-12-21
 
 ### Added

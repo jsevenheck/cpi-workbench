@@ -48,7 +48,7 @@ public final class XmlEngine implements RpcHandler {
                 .with("java", System.getProperty("java.vm.name") + " " + System.getProperty("java.version"))
                 .with("nativeImage", System.getProperty("org.graalvm.nativeimage.imagecode") != null)
                 .with("types", TypedValue.TYPES)
-                .with("methods", List.of("engine.info", "xslt.run", "xslt.preview", "xsd.validate", "xpath.eval", "split.run", "filter.run", "gather.run", "convert.run", "encode.run", "decode.run", "digest.run", "xml.format",
+                .with("methods", List.of("engine.info", "xslt.run", "xslt.preview", "xsd.validate", "xsd.infer", "xpath.eval", "split.run", "filter.run", "gather.run", "convert.run", "encode.run", "decode.run", "digest.run", "xml.format",
                         "project.open", "project.close", "project.list", "file.read", "file.write", "file.delete", "iflow.import", "iflow.steps", "iflow.models", "iflow.index", "iflow.search", "tests.run"));
     }
 
@@ -69,6 +69,8 @@ public final class XmlEngine implements RpcHandler {
                 return previewStep().run(withProjectRoot(params, files.root()));
             case "xsd.validate":
                 return xsd.run(withProjectRoot(params, files.root()));
+            case "xsd.infer":
+                return inferXsd(params, files);
             case "xpath.eval":
                 return xpath.run(withProjectRoot(params, files.root()));
             case "split.run":
@@ -115,6 +117,47 @@ public final class XmlEngine implements RpcHandler {
                 throw new IllegalArgumentException("Unknown method '" + method + "'");
         }
     }
+
+    /**
+     * {@code {"samples": ["<a/>", …], "paths": ["inputs/order.xml", "inputs/orders", …]}}: bodies and project
+     * files; a folder gives its .xml files (not its subfolders).
+     */
+    private static Map<String, Object> inferXsd(Map<String, Object> params, ProjectFiles files) throws IOException {
+        List<String> samples = new ArrayList<>();
+        List<String> names = new ArrayList<>();
+        List<Object> bodies = Json.arr(params, "samples");
+        for (int i = 0; bodies != null && i < bodies.size(); i++) {
+            samples.add(String.valueOf(bodies.get(i)));
+            names.add(bodies.size() == 1 ? "The sample" : "Sample " + (i + 1));
+        }
+        List<Object> paths = Json.arr(params, "paths");
+        for (Object p : paths == null ? List.of() : paths) {
+            Path f = files.resolve(String.valueOf(p));
+            List<Path> found = new ArrayList<>();
+            if (Files.isDirectory(f)) {
+                try (var list = Files.list(f)) {
+                    list.filter(x -> Files.isRegularFile(x) && x.getFileName().toString().toLowerCase().endsWith(".xml"))
+                            .sorted().forEach(found::add);
+                }
+                if (found.isEmpty()) {
+                    throw new IllegalArgumentException("No .xml file in " + p);
+                }
+            } else {
+                found.add(f);
+            }
+            for (Path x : found) {
+                String rel = files.root().relativize(x).toString().replace('\\', '/');
+                samples.add(Json.str(files.read(Json.o().with("path", rel)), "content", ""));
+                names.add(rel);
+            }
+        }
+        if (samples.size() > MAX_SAMPLES) {
+            throw new IllegalArgumentException("Too many samples (" + samples.size() + "); at most " + MAX_SAMPLES + ".");
+        }
+        return new XsdInfer().run(samples, names);
+    }
+
+    private static final int MAX_SAMPLES = 500;
 
     private synchronized XsltStep previewStep() {
         if (preview == null) {

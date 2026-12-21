@@ -191,6 +191,12 @@ targetHeader}; the result has header {name, value}, the canonical text and the o
     ]);
     message_properties(&mut step, true);
 
+    let derive = obj(vec![
+        ("samples", json!({ "type": "array", "items": { "type": "string" }, "description": "Sample XML documents (bodies)." })),
+        ("samplesFrom", json!({ "anyOf": [{ "type": "string" }, { "type": "array", "items": { "type": "string" } }],
+            "description": "The runId (or runId/part) of earlier runs whose output bodies are samples, e.g. an XSLT's result or a splitter's messages." })),
+        ("paths", json!({ "type": "array", "items": { "type": "string" }, "description": "Project files, or folders whose .xml files (not subfolders) are samples." })),
+    ]);
     let path = |what: &str| json!({ "type": "string", "description": what });
     let read = obj(vec![
         ("path", path("Project-relative file, as project_info lists it (e.g. iflows/Order/src/main/resources/script/check.groovy). Use path or runId.")),
@@ -274,6 +280,13 @@ CPI, per step type, and what is not." })),
         tool("validate_xsd", "Validate XML against an XSD",
             "Validates the body against an XML schema (XSD 1.0, the JDK's validator), as a stand-in for CPI's XML Validator, whose validator is not verified (reference fidelity). Returns valid and the errors with lines.",
             xsd, &[], Effect::ReadOnly),
+        tool("derive_xsd", "Derive a draft XSD from sample XML",
+            "Derives a draft XML schema (XSD 1.0) from one or more sample documents, with a heuristic of CPI Workbench's \
+             own (not CPI behaviour): an element is optional or repeatable only as the samples show, types are guessed \
+             from the values (00123 stays a string), child order becomes a sequence unless the samples disagree, one \
+             namespace per schema. Returns the schema and diagnostics; it is checked against every sample. Nothing is \
+             saved: save_file keeps it.",
+            derive, &[], Effect::ReadOnly),
         tool("evaluate_xpath", "Evaluate an XPath",
             "Evaluates an XPath on the body, like the XPath tab. Returns the value or the selected nodes.",
             xpath, &["expression"], Effect::ReadOnly),
@@ -422,6 +435,7 @@ fn dispatch(server: &Server, name: &str, args: &Args) -> Result<Value, String> {
         "run_xslt" => run_xslt(server, args),
         "run_groovy" => run_groovy(server, args),
         "validate_xsd" => validate_xsd(server, args),
+        "derive_xsd" => derive_xsd(server, args),
         "evaluate_xpath" => evaluate_xpath(server, args),
         "run_flow_step" => flow::run(server, args),
         "read_file" => files::read_file(server, args),
@@ -919,6 +933,26 @@ fn validate_xsd(server: &Server, args: &Args) -> Result<Value, String> {
     let m = message(server, args)?;
     let params = json!({ "schema": source(args, "schema", "schemaPath", "schema.xsd")?, "input": flow::body_only(&m) });
     engine_call(server, str_arg(args, "runtime").unwrap_or(xml_runtime(server)), "xsd.validate", params)
+}
+
+fn derive_xsd(server: &Server, args: &Args) -> Result<Value, String> {
+    let mut samples: Vec<Value> = args.get("samples").and_then(Value::as_array).cloned().unwrap_or_default();
+    if let Some(refs) = args.get("samplesFrom") {
+        for m in message_refs(server, refs).map_err(|e| e.replace("messagesFrom", "samplesFrom"))? {
+            if m.body_base64.is_some() {
+                return Err("A sample from samplesFrom is no text (a binary body).".into());
+            }
+            samples.push(json!(m.body));
+        }
+    }
+    let paths = args.get("paths").cloned().unwrap_or(json!([]));
+    if samples.is_empty() && paths.as_array().is_none_or(Vec::is_empty) {
+        return Err("Give samples, samplesFrom or paths.".into());
+    }
+    if !paths.as_array().is_none_or(Vec::is_empty) {
+        require_project(server)?;
+    }
+    engine_call(server, xml_runtime(server), "xsd.infer", json!({ "samples": samples, "paths": paths }))
 }
 
 fn evaluate_xpath(server: &Server, args: &Args) -> Result<Value, String> {

@@ -4,7 +4,7 @@
   // engine reads the exports (IflowIndex.java); a hit selects its element in the diagram, a script or mapping opens in its tab.
   import { onMount } from 'svelte';
   import { app, whereUsed, searchIflows, loadIflowIndex, selectIflowNode, iflowStepFor, openIflowStep } from '../lib/store.svelte';
-  import { KINDS, groupHits, highlight, inventory, iflowLabels, matchingParameters, matchingVariables, parameterValues,
+  import { KINDS, groupHits, highlight, inventory, iflowLabels, matchingParameters, matchingVariables, parameterValues, otherValues,
     resolveParameters, tableHit, type IndexEntry, type IndexedIflow, type LinkEnd, type TableHit, type VariablePlace } from '../lib/whereused';
 
   let groups = $derived(groupHits(whereUsed.hits));
@@ -107,9 +107,9 @@
                     <td class="mono">{@render marked(p.name, q)}
                       {#if p.unused}<span class="flag">unused</span>{/if}
                       {#if p.unresolved}<span class="flag warn">no value</span>{/if}
-                      {#if p.otherValues}<details class="differs" open={openDiffers.has(i.iflow + '\u0000' + p.name)} ontoggle={(e) => toggleDiffers(i.iflow + '\u0000' + p.name, (e.currentTarget as HTMLDetailsElement).open)}><summary class="flag">{p.otherValues.length === 1 ? 'differs in 1 iFlow' : `differs in ${p.otherValues.length} iFlows`}</summary>
+                      {#if p.differs}{@const others = otherValues(whereUsed.parameterValues, p.name, p.value)}{@const count = others.reduce((n, o) => n + o.iflows.length, 0)}<details class="differs" open={openDiffers.has(i.iflow + '\u0000' + p.name)} ontoggle={(e) => toggleDiffers(i.iflow + '\u0000' + p.name, (e.currentTarget as HTMLDetailsElement).open)}><summary class="flag">{count === 1 ? 'differs in 1 iFlow' : `differs in ${count} iFlows`}</summary>
                         <!-- Built when opened: a package with many iFlows has many such lists. -->
-                        {#if openDiffers.has(i.iflow + '\u0000' + p.name)}<ul class="small">{#each p.otherValues as o}<li>{labels.get(o.iflow) ?? o.iflow}: <span class="mono">{o.value}</span></li>{/each}</ul>{/if}</details>{/if}
+                        {#if openDiffers.has(i.iflow + '\u0000' + p.name)}<ul class="small">{#each others as o}<li><span class="mono">{o.value}</span>: {o.iflows.map((f) => labels.get(f) ?? f).join(', ')}</li>{/each}</ul>{/if}</details>{/if}
                       {#if p.required}<span class="flag">required</span>{/if}
                       {#if p.type}<span class="muted small">{p.type.replace(/^xsd:/, '')}</span>{/if}
                       {#if p.description}<div class="muted small desc">{p.description}</div>{/if}</td>

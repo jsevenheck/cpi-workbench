@@ -214,7 +214,7 @@ come with the app; **Save** asks where to keep them, once a project is open. As 
     by name (the path is the tooltip). Below, **Parameters** lists each iFlow's externalized parameters with value,
     type and description (`parameters.prop`, `parameters.propdef`), where they are used, and marks those that are
     *unused* or have *no value*, and those another imported iFlow gives a different value (*differs*, which opens
-    to list the values; often intended, e.g. one host name per partner). **Headers and properties** lists, per iFlow, which
+    to list the other values, each with the iFlows that give it; often intended, e.g. one host name per partner). **Headers and properties** lists, per iFlow, which
     steps set (or delete) and read each name: Content Modifier rows (a Delete row sets nothing; only an expression row
     or body is read as Camel Simple, after its `{{parameters}}` are resolved), `${header.x}` and `${property.x}` in
     any other setting (found as text, also where an adapter does not evaluate them), and the

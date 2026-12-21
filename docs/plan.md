@@ -359,10 +359,6 @@ Features, for a later release:
   samples whose elements use several namespaces would need one file per namespace with `xs:import`. Not derived
   from an XSLT, whose output depends on its input (`xsl:copy-of`, identity templates, computed names).
 * Code signing and automatic update installation (§10.2); the manual update check exists.
-* Smaller Where used results for packages with many iFlows (review of 0.9.0, F06): each parameter lists every other
-  iFlow's different value, so n iFlows with one name and n different values give n × (n − 1) entries; MCP's
-  overview then cuts the result (`resultShortened`; one iFlow with `iflow` comes whole). Group the values per name
-  once in `iflow.index` and change the tab and MCP together.
 * From the iFlowTailor review (§10.5, W12): names an XPath reads as `$name` in Where used; whether headers and
   properties cross a ProcessDirect call (needs SAP's documentation or a probe first).
 * Considered and still open (W12): a Markdown document per iFlow, a diff of two exports of one iFlow, review

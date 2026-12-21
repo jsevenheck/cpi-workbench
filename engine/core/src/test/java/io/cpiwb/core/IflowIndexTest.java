@@ -71,7 +71,7 @@ class IflowIndexTest {
         assertEquals(List.of("Outbound_Orders/SequenceFlow_2/expressionType"), where(hits(Map.of("query", "expressionType"))));
     }
 
-    /** One name, different values in different iFlows: each names the others; the same value or no value does not. */
+    /** One name, different values in different iFlows: grouped once per name; the same value or no value does not differ. */
     @Test
     void aParameterNamesTheIflowsThatGiveItAnotherValue() {
         java.util.function.BiFunction<String, String, Map<String, Object>> param =
@@ -79,14 +79,18 @@ class IflowIndexTest {
         List<Object> iflows = List.of(
                 Json.o().with("iflow", "A").with("parameters", List.of(param.apply("Host", "a.example.com"), param.apply("Port", "22"))),
                 Json.o().with("iflow", "B").with("parameters", List.of(param.apply("Host", "b.example.com"), param.apply("Port", "22"))),
+                Json.o().with("iflow", "D").with("parameters", List.of(param.apply("Host", "b.example.com"))),
                 Json.o().with("iflow", "C").with("parameters", List.of(param.apply("Host", null))));
-        IflowIndex.otherValues(iflows);
+        List<Object> values = IflowIndex.differingValues(iflows);
+        assertEquals(List.of(Map.of("name", "Host", "values", List.of(
+                Map.of("value", "a.example.com", "iflows", List.of("A")),
+                Map.of("value", "b.example.com", "iflows", List.of("B", "D"))))), values);
         Map<String, Object> aHost = (Map<String, Object>) ((List<Object>) ((Map<String, Object>) iflows.get(0)).get("parameters")).get(0);
-        assertEquals(List.of(Map.of("iflow", "B", "value", "b.example.com")), aHost.get("otherValues"));
+        assertEquals(true, aHost.get("differs"));
         Map<String, Object> aPort = (Map<String, Object>) ((List<Object>) ((Map<String, Object>) iflows.get(0)).get("parameters")).get(1);
-        assertNull(aPort.get("otherValues"), "the same value everywhere");
-        Map<String, Object> cHost = (Map<String, Object>) ((List<Object>) ((Map<String, Object>) iflows.get(2)).get("parameters")).get(0);
-        assertNull(cHost.get("otherValues"), "no value of its own: flagged as no value instead");
+        assertNull(aPort.get("differs"), "the same value everywhere");
+        Map<String, Object> cHost = (Map<String, Object>) ((List<Object>) ((Map<String, Object>) iflows.get(3)).get("parameters")).get(0);
+        assertNull(cHost.get("differs"), "no value of its own: flagged as no value instead");
     }
 
     @Test

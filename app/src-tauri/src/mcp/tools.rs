@@ -223,7 +223,7 @@ schemas/*.xsd, inputs/*.xml|json|csv, platform/*.json. Folders are created.")),
         ("query", json!({ "type": "string", "description": "A value to find (a host, credential alias, queue, file, {{parameter}} or any text; ignoring case), or a property key (address) to list it everywhere." })),
         ("kind", json!({ "type": "string", "enum": ["address", "credential", "queue", "key", "file", "parameter"], "description": "Only properties that hold this, where the key says so (address, credential, queue, key: a keystore alias), the files steps use, or values with {{parameters}}." })),
         ("iflow", json!({ "type": "string", "description": "Only this iFlow (its folder under iflows/, as project_info lists it)." })),
-        ("parameters", json!({ "type": "boolean", "default": false, "description": "Only each iFlow's externalized parameters with their values from parameters.prop, where they are used, which are unused or have no value, and the other iFlows that give the same name another value (otherValues)." })),
+        ("parameters", json!({ "type": "boolean", "default": false, "description": "Only each iFlow's externalized parameters with their values from parameters.prop, where they are used, which are unused or have no value, and parameters that iFlows give different values (differs; parameterValues lists each such name's values once with their iFlows)." })),
     ]);
     let open = obj(vec![
         ("name", json!({ "type": "string", "description": "A folder directly inside the workspace, as project_info lists it under projects (one folder name, no path; hidden folders such as .git are refused)." })),
@@ -769,6 +769,10 @@ pub fn mark_functions(server: &Server, steps: &mut Value) {
 /// `iflow.search`'s hits, each with its `{{parameters}}` resolved and a Content Modifier table's matching rows,
 /// plus the parameters whose name or value contains the query; with `parameters` only the parameters. All from
 /// `iflow.index` and `iflow.search` (IflowIndex.java), viewed as the tab does (whereused.rs).
+fn list_of(v: &Value) -> std::slice::Iter<'_, Value> {
+    v.as_array().map_or([].iter(), |a| a.iter())
+}
+
 fn where_used(server: &Server, args: &Args) -> Result<Value, String> {
     require_project(server)?;
     let rt = file_runtime(server)?;
@@ -786,8 +790,14 @@ fn where_used(server: &Server, args: &Args) -> Result<Value, String> {
     let variables = |index: &[Value]| -> Vec<Value> { index.iter().filter(|i| !i["variables"].as_array().is_none_or(Vec::is_empty)
         || !i["scriptsUnread"].as_array().is_none_or(Vec::is_empty))
         .map(|i| json!({ "iflow": i["iflow"], "name": i["name"], "variables": i["variables"], "scriptsUnread": i["scriptsUnread"] })).collect() };
+    // Each differing name's values once (not per parameter), for the names the shown parameters have.
+    let parameter_values = |index: &[Value]| -> Vec<Value> {
+        let names: std::collections::HashSet<&str> = index.iter().flat_map(|i| list_of(&i["parameters"]))
+            .filter(|p| p["differs"] == true).filter_map(|p| p["name"].as_str()).collect();
+        list_of(&all["parameterValues"]).filter(|g| g["name"].as_str().is_some_and(|n| names.contains(n))).cloned().collect()
+    };
     if only_parameters {
-        return Ok(json!({ "iflows": parameters(&index) }));
+        return Ok(json!({ "iflows": parameters(&index), "parameterValues": parameter_values(&index) }));
     }
     let query = str_arg(args, "query").unwrap_or_default().trim();
     let kind = str_arg(args, "kind");
@@ -795,8 +805,8 @@ fn where_used(server: &Server, args: &Args) -> Result<Value, String> {
         // The links of the shown iFlows: ProcessDirect addresses and JMS queues with the iFlows at both ends.
         let links: Vec<Value> = all["links"].as_array().cloned().unwrap_or_default().into_iter().filter(|l| iflow.is_none_or(|f|
             ["from", "to"].iter().any(|side| l[side].as_array().is_some_and(|ends| ends.iter().any(|e| e["iflow"] == f))))).collect();
-        return Ok(json!({ "uses": whereused::inventory(&index), "iflows": parameters(&index), "variables": variables(&index),
-            "links": links }));
+        return Ok(json!({ "uses": whereused::inventory(&index), "iflows": parameters(&index),
+            "parameterValues": parameter_values(&index), "variables": variables(&index), "links": links }));
     }
     let mut params = json!({ "query": query });
     for key in ["kind", "iflow"] {
@@ -827,7 +837,9 @@ fn where_used(server: &Server, args: &Args) -> Result<Value, String> {
     }
     // Parameters by name or value, unless the kind asks for another kind of setting (as the tab does).
     if kind.is_none_or(|k| k == "parameter") {
-        r["parameters"] = json!(parameters(&whereused::matching_parameters(&index, query)));
+        let matching = whereused::matching_parameters(&index, query);
+        r["parameters"] = json!(parameters(&matching));
+        r["parameterValues"] = json!(parameter_values(&matching));
     }
     // Headers and properties by name, also those only scripts use (as the tab does).
     if kind.is_none() {

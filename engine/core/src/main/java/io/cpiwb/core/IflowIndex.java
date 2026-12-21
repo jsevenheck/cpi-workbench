@@ -103,43 +103,43 @@ public final class IflowIndex {
                     .with("variables", variables(projectRoot, e, values, scriptsUnread)).with("scriptsUnread", scriptsUnread));
             endpoints(e, values, links);
         }
-        otherValues(out);
-        return Json.o().with("iflows", out).with("links", linkList(links));
+        return Json.o().with("iflows", out).with("parameterValues", differingValues(out)).with("links", linkList(links));
     }
 
     /**
-     * A parameter whose name another iFlow gives a different value gets {@code otherValues}: those iFlows and their
-     * values. A hint for a package's iFlows, not an error: iFlows may use one name for different things.
+     * The parameter names that iFlows give different values, each value once with the iFlows that give it; such a
+     * parameter gets {@code differs}. A hint for a package's iFlows, not an error: iFlows may use one name for
+     * different things. Grouped per name, so n iFlows with n values give n entries, not n × (n − 1) (review F06).
      */
     @SuppressWarnings("unchecked")
-    static void otherValues(List<Object> iflows) {
-        Map<String, Map<String, String>> byName = new TreeMap<>(); // name -> iFlow -> value
+    static List<Object> differingValues(List<Object> iflows) {
+        Map<String, Map<String, List<Object>>> byName = new TreeMap<>(); // name -> value -> iFlows
         for (Object i : iflows) {
             Map<String, Object> iflow = (Map<String, Object>) i;
             for (Object p : (List<Object>) iflow.get("parameters")) {
                 Object value = ((Map<String, Object>) p).get("value");
                 if (value != null) {
                     byName.computeIfAbsent((String) ((Map<String, Object>) p).get("name"), k -> new TreeMap<>())
-                            .put((String) iflow.get("iflow"), (String) value);
+                            .computeIfAbsent((String) value, k -> new ArrayList<>()).add(iflow.get("iflow"));
                 }
             }
         }
+        byName.values().removeIf(values -> values.size() < 2);
         for (Object i : iflows) {
-            Map<String, Object> iflow = (Map<String, Object>) i;
-            for (Object p : (List<Object>) iflow.get("parameters")) {
+            for (Object p : (List<Object>) ((Map<String, Object>) i).get("parameters")) {
                 Map<String, Object> param = (Map<String, Object>) p;
-                Object value = param.get("value");
-                List<Object> others = new ArrayList<>();
-                byName.getOrDefault((String) param.get("name"), Map.of()).forEach((other, v) -> {
-                    if (!other.equals(iflow.get("iflow")) && !v.equals(value)) {
-                        others.add(Json.o().with("iflow", other).with("value", v));
-                    }
-                });
-                if (value != null && !others.isEmpty()) {
-                    param.put("otherValues", others);
+                if (param.get("value") != null && byName.containsKey((String) param.get("name"))) {
+                    param.put("differs", true);
                 }
             }
         }
+        List<Object> out = new ArrayList<>();
+        byName.forEach((name, values) -> {
+            List<Object> list = new ArrayList<>();
+            values.forEach((value, names) -> list.add(Json.o().with("value", value).with("iflows", names)));
+            out.add(Json.o().with("name", name).with("values", list));
+        });
+        return out;
     }
 
     /**

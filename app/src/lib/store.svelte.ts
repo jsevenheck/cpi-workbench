@@ -1,6 +1,6 @@
 import { EXAMPLES } from './examples';
 import type { IflowModel } from './iflowmodel';
-import type { IndexEntry, IndexedIflow, Link } from './whereused';
+import type { IndexEntry, IndexedIflow, Link, ParameterValues } from './whereused';
 import { addRun, type HistoryEntry } from './history';
 import { call, flowEngineCall, openProject, closeProject as closeEngineProject, availableProfiles, DEFAULT_PROFILE, EngineError, type Profile, type ProfileInfo } from './engine';
 import type { Diagnostic, FileEntry, GroovyResult, Row, XsltResult } from './types';
@@ -47,6 +47,8 @@ export const whereUsed = $state({
   /** The query the hits are for. */
   searched: '',
   index: [] as IndexedIflow[],
+  /** Parameter names that iFlows give different values (engine `iflow.index`). */
+  parameterValues: [] as ParameterValues[],
   /** ProcessDirect addresses and JMS queues with the iFlows at both ends (engine `iflow.index`). */
   links: [] as Link[],
   /** The index's error (iflow.index). */
@@ -101,6 +103,7 @@ export async function loadIflowIndex() {
     const r = await call('iflow.index');
     if (seq !== indexSeq) return;
     whereUsed.index = r.iflows;
+    whereUsed.parameterValues = r.parameterValues ?? [];
     whereUsed.links = r.links ?? [];
     whereUsed.error = '';
   } catch (e) {
@@ -795,7 +798,7 @@ export async function closeProject() {
 function resetWhereUsed() {
   whereUsedSeq++;
   indexSeq++;
-  Object.assign(whereUsed, { query: '', kind: '', iflow: '', hits: [], searched: '', index: [], links: [], error: '', searchError: '', searchFailed: false, indexLoading: false });
+  Object.assign(whereUsed, { query: '', kind: '', iflow: '', hits: [], searched: '', index: [], parameterValues: [], links: [], error: '', searchError: '', searchFailed: false, indexLoading: false });
 }
 
 export async function refreshFiles() {

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { groupHits, highlight, type IndexEntry } from '../src/lib/whereused.ts';
+import { groupHits, highlight, otherValues, type IndexEntry } from '../src/lib/whereused.ts';
 
 const hit = (iflow: string, element: string, key: string, value: string): IndexEntry =>
   ({ iflow, element, node: element + '-node', name: element === 'MF' ? null : element.toUpperCase(), type: 'step', label: 'Script', key, value, kind: null });
@@ -85,4 +85,11 @@ test('a table hit shows only the rows that contain the query, decoded', async ()
   assert.deepEqual(tableHit(t, "'Auth'")?.rows, [[{ id: 'Name', text: 'other' }, { id: 'Value', text: "{{Input 'Auth'}}" }]]);
   assert.equal(tableHit(t, 'propertyTable')?.rows.length, 2, 'a hit by key name shows the whole table');
   assert.equal(tableHit('${property.dx4Auth}', 'dx4Auth'), null);
+});
+
+test('a differing parameter lists the other values once, each with its iFlows', () => {
+  const groups = [{ name: 'Host', values: [{ value: 'a', iflows: ['A'] }, { value: 'b', iflows: ['B', 'D'] }] }];
+  assert.deepEqual(otherValues(groups, 'Host', 'a'), [{ value: 'b', iflows: ['B', 'D'] }]);
+  assert.deepEqual(otherValues(groups, 'Host', 'b'), [{ value: 'a', iflows: ['A'] }]);
+  assert.deepEqual(otherValues(groups, 'Port', '22'), []);
 });

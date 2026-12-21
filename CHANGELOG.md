@@ -15,6 +15,14 @@ of its version.
   schema; the draft is checked against every sample. A heuristic of CPI Workbench's own, not CPI behaviour. MCP:
   `derive_xsd` (samples, runIds or project paths).
 
+### Changed
+
+- **Where used: differing parameter values once per name.** Each parameter that another iFlow gives a different value
+  was listed with every other iFlow's value, n × (n − 1) entries for n iFlows, which made MCP cut the overview of a
+  large package. The index now groups the values once per name: the tab's *differs* lists each other value with its
+  iFlows, and MCP's `iflow_where_used` marks such parameters `differs` and lists the values in `parameterValues`
+  (replacing `otherValues`).
+
 ## [0.9.0] - 2026-12-21
 
 ### Added

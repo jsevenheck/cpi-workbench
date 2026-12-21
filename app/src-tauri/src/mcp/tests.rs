@@ -734,6 +734,8 @@ fn where_used_searches_the_imported_iflows() {
     let dir = project("whereused");
     let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     copy_dir(&repo.join("engine/core/src/test/resources/iflow-index/iflows"), &dir.join("iflows"));
+    // Another iFlow gives SftpHost another value: the values come once per name, not per parameter.
+    std::fs::write(dir.join("iflows/Outbound_Orders/src/main/resources/parameters.prop"), "SftpHost=other.example.com\n").unwrap();
     let server = Server::new(engines.clone(), Some(dir.clone()));
     let c = Call(&server);
 
@@ -752,6 +754,10 @@ fn where_used_searches_the_imported_iflows() {
     let host = p["iflows"][0]["parameters"].as_array().unwrap().iter().find(|x| x["name"] == "SftpHost").unwrap().clone();
     assert_eq!(host["description"], "Partner SFTP server", "{host}");
     assert_eq!(host["required"], true);
+    assert_eq!(host["differs"], true, "{host}");
+    assert_eq!(p["parameterValues"], json!([{ "name": "SftpHost", "values": [
+        { "value": "other.example.com", "iflows": ["Outbound_Orders"] },
+        { "value": "sftp.partner.example.com:22", "iflows": ["Inbound_Files"] }] }]), "{p}");
 
     assert!(c.err("iflow_where_used", json!({ "parameters": true, "query": "x" })).contains("parameters lists"));
     assert!(c.err("iflow_diagram", json!({})).contains("several iFlows"));

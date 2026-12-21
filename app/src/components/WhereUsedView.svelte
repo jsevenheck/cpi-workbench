@@ -187,7 +187,9 @@
         <h3>Headers and properties</h3>
         <p class="muted small">Where Content Modifier rows, <code>${'{'}header.x}</code> / <code>${'{'}property.x}</code> in any
           setting and the scripts' <code>getHeader</code>, <code>setHeader</code>, <code>getProperty</code>,
-          <code>setProperty</code> calls with a literal name set or read each name. Scripts are read as text: a name built at
+          <code>setProperty</code> calls with a literal name set or read each name; <code>$name</code> in an XPath setting reads
+          the header, else the property, so it is listed as a property only when this iFlow sets just a property of that name.
+          Scripts are read as text: a name built at
           run time is missing, a call in a comment counts. <b>Not set here</b>: read, but no step of this iFlow sets it.</p>
         {#each shownIndex.filter((i) => i.variables?.length || i.scriptsUnread?.length || i.error) as i (i.iflow)}
           <h4>{labels.get(i.iflow) ?? i.name ?? i.iflow}</h4>

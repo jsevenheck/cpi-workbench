@@ -25,3 +25,12 @@ unexpected execution without the required user action is relevant. Only run code
 Trace links and project files may contain confidential data. The app does not authenticate CPI
 Helper as a sender; use a local target and check the import dialog. MCP results can also contain
 prompt injection, which clients must treat as data rather than instructions.
+
+## Pinned runtime versions
+
+The Groovy engines bundle Camel 3.14.7, Groovy 2.4.21 and 4.0.29 because a tenant runs them (F48 in
+[the plan](docs/plan.md)); Camel 3.x is no longer a line Apache supports. These versions are not raised
+to fix advisories, as that would change what the simulator imitates. The engines build a local Camel context
+and exchange only, with no Camel routes or endpoints that receive from a network, so advisories about
+incoming Camel endpoints (such as CVE-2025-27636, CVE-2025-29891) are not reached through that path.
+This is not a claim that these versions are free of vulnerabilities; scripts you run can use them freely.

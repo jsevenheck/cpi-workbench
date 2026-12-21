@@ -286,6 +286,10 @@ if (process.env.CPIWB_IFLOW_ZIP) {
   const params = page.locator('.wu table.params');
   await params.waitFor({ timeout: 10000 }).catch(() => fail('no parameter table in the overview'));
   if (!(await params.innerText()).includes('GroupSize')) fail('parameters: ' + (await params.innerText()));
+  // Headers and properties: the Content Modifier's Create row sets OrderId.
+  const vars = page.locator('.wu table.vars').first();
+  await vars.waitFor({ timeout: 5000 }).catch(() => fail('no header and property table in the overview'));
+  if (!/OrderId[\s\S]*Content Modifier: Create/.test(await vars.innerText())) fail('headers and properties: ' + (await vars.innerText()));
   const address = page.locator('.wu .kind-group', { hasText: 'Address' }).getByRole('button', { name: /s4\.example/ });
   await address.first().waitFor({ timeout: 5000 }).catch(() => fail('the overview lists no s4.example address'));
   if (shots) await page.screenshot({ path: path.join(shots, 'g5c-whereused.png') });
@@ -309,6 +313,70 @@ if (process.env.CPIWB_IFLOW_ZIP) {
   await hit.locator('button.name').click();
   await page.locator('.diagram .details').waitFor({ timeout: 10000 }).catch(() => fail('a hit did not show the diagram'));
   if (!(await page.locator('.diagram .details').innerText()).includes('s4.example.com')) fail('the hit selected another element');
+  // 4b4) Where used regressions (re-review R01, R02). Two unresolved ends written alike are two links: the list keeps
+  // them and every other link (a Svelte key built from adapter and address alone failed the whole list). A search's
+  // warning survives an index answer that comes after it.
+  let releaseIndex = () => {};
+  let holdIndex = false;
+  let indexHeld = Promise.resolve();
+  let reachedHold = () => {};
+  let failSearch = false;
+  await page.route(/\/rpc$/, async (route) => {
+    const body = route.request().postData() ?? '';
+    if (body.includes('"iflow.search"')) {
+      if (failSearch) return route.abort('failed').catch(() => {});
+      const response = await route.fetch();
+      const json = await response.json();
+      json.result.warnings = ['iflows/X/x.iflw: Cannot read iFlow model: test'];
+      return route.fulfill({ response, json }).catch(() => {});
+    }
+    if (!body.includes('"iflow.index"')) return route.continue().catch(() => {});
+    const response = await route.fetch();
+    const json = await response.json();
+    const end = (iflow) => [{ iflow, element: 'MessageFlow_' + iflow, node: 'Participant_' + iflow, name: 'PD' }];
+    json.result.links = [
+      { adapter: 'ProcessDirect', address: '{{PD_Target}}', from: end('A'), to: [], unresolved: true },
+      { adapter: 'ProcessDirect', address: '{{PD_Target}}', from: [], to: end('B'), unresolved: true },
+      { adapter: 'JMS', address: 'Q_ORDERS', from: end('A'), to: end('B') }];
+    if (holdIndex) {
+      const released = new Promise((r) => (releaseIndex = r));
+      reachedHold();
+      await released;
+    }
+    await route.fulfill({ response, json }).catch(() => {});
+  });
+  await page.getByRole('tab', { name: 'Diagram', exact: true }).click();
+  await page.getByRole('tab', { name: 'Where used', exact: true }).click();
+  await page.getByRole('button', { name: '← Overview' }).click({ timeout: 3000 }).catch(() => {});
+  await page.waitForFunction(() => document.querySelectorAll('.wu .link-row').length === 3, null, { timeout: 10000 })
+    .catch(async () => fail('links with the same unresolved address: ' + (await page.locator('.wu .link-row').count()) + ' rows'));
+  // A search that fails, even the first one, says so and keeps no earlier answer (re-review N01).
+  failSearch = true;
+  await page.getByLabel('Search the iFlows').fill('FailOnce');
+  await page.locator('.wu .err', { hasText: 'The search failed' }).waitFor({ timeout: 10000 })
+    .catch(() => fail('a failed search shows no error'));
+  if (await page.locator('.wu', { hasText: 'Nothing in the' }).count()) fail('a failed search claims nothing uses the name');
+  failSearch = false;
+  // A search while the index is still being read does not speak for parameters, headers and properties; its
+  // warning survives the index answer that comes after it (R02).
+  holdIndex = true;
+  indexHeld = new Promise((r) => (reachedHold = r));
+  await page.getByRole('tab', { name: 'Diagram', exact: true }).click();
+  await page.getByRole('tab', { name: 'Where used', exact: true }).click(); // loads the index again, held
+  await indexHeld;
+  await page.getByLabel('Search the iFlows').fill('AbsentVar');
+  const warning = page.locator('.wu .err', { hasText: 'Cannot read iFlow model: test' });
+  await warning.waitFor({ timeout: 10000 }).catch(() => fail('the search warning is not shown'));
+  await page.locator('.wu', { hasText: 'still being read' }).first().waitFor({ timeout: 5000 })
+    .catch(() => fail('a search during the index read does not say the index is still being read'));
+  if (await page.locator('.wu', { hasText: 'Nothing in the imported iFlows' }).count()) fail('a search during the index read claims nothing uses the name');
+  holdIndex = false;
+  releaseIndex();
+  await page.locator('.wu', { hasText: 'files that could be read' }).first().waitFor({ timeout: 10000 })
+    .catch(() => fail('an incomplete search claims nothing uses the name'));
+  if (!(await warning.count())) fail('a late index answer removed the search warning');
+  await page.unroute(/\/rpc$/);
+  await page.getByLabel('Search the iFlows').fill('');
   await page.getByRole('tab', { name: 'Groovy Script' }).click();
 }
 

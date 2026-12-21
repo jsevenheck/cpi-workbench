@@ -6,6 +6,77 @@ of its version.
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-21
+
+### Added
+
+- **Where used: parameters that differ between iFlows.** The overview marks a parameter that another imported iFlow
+  gives a different value (*differs*, which opens, also with the keyboard, to list the values), and MCP's
+  `iflow_where_used` returns them as `otherValues`. Often intended (one host per partner), so a hint, not a warning.
+- **Where used: headers and properties.** The overview lists, per iFlow, which steps set and read each header and
+  property: Content Modifier rows and an expression body, `${header.x}` / `${property.x}` in any other setting, and
+  the scripts' literal `getHeader`, `setHeader`, `getProperty` and `setProperty` calls (read as text, not run). A name
+  read but set by no step of the iFlow is marked *not set here*. A Delete row is listed but sets and reads nothing;
+  only an expression row or body is read as Camel Simple, after its `{{parameters}}` are resolved; header names
+  ignore case, as Camel does. A search also finds these names. It names the scripts it could not read and the iFlows
+  whose steps cannot be read, and a search that fails, or that runs while the iFlows are still being read, says so
+  instead of reporting that nothing uses the name. MCP: `variables` and `scriptsUnread` in `iflow_where_used`, and
+  `warnings` in a search.
+- **Where used: links between iFlows.** Each ProcessDirect address and JMS queue, with `{{parameters}}` resolved,
+  shows the iFlows that send there and those that receive from there, or that no imported iFlow is at one end. An
+  address with a parameter that has no value, an empty value or a value that is itself a `{{parameter}}`, also as a
+  part of the address (`/orders/{{x}}`), is marked *no value* and connects nothing, even when both iFlows use the same
+  parameter name. MCP: `links` in the `iflow_where_used` overview.
+- **Value Mapping checks.** A script run warns when `getMappedValue` matches rows of `platform/value-mappings.json`
+  with different values, naming them and the one returned (the first); before, it took the first silently. The
+  Platform tab lists such lookups and rows with an empty field below the Value Mapping table. Which value a tenant
+  returns for such a lookup is not verified (Q-VM1).
+- **Groovy migration lint: more of Groovy 4's changes.** On 1.x, the lint names `groovy.util.XmlSlurper`,
+  `XmlParser`, `XmlNodePrinter`, `groovy.util.slurpersupport.*` and `groovy.xml.QName` also when imported or written in
+  full, with the name Groovy 4 has, and a `switch` whose `default` is not the last branch (Groovy 3 and later refuse
+  it). On 2.x, the compile error for one of the old names says the new one. Sources: the Groovy 3.0 and 4.0 release
+  notes. A class name in a string or comment no longer counts (code in a GString's `${...}` does), an import in a
+  comment imports nothing, a name written in full gets one hint, not two, and each short name gets its own. On 1.x, `GPathResult` without an import (not a default import) gets the 1.x name.
+
+### Fixed
+
+- **Groovy migration lint: when to change an XML import.** The hint for `XmlSlurper` without an import said to add
+  `import groovy.xml.XmlSlurper` before upgrading the step; Groovy 2.4 of 1.x has no such name, so it now says to add
+  it when upgrading. An import of another `groovy.xml` class (such as `QName`) no longer hides the hint.
+
+- **Groovy: `setProperties` with a `null` value.** `message.setProperties(map)` failed with a
+  `NullPointerException` when the map held a `null` value; it now leaves that entry out, as `setProperty(name, null)`
+  does (an assumption: what a tenant does is not verified).
+- **Groovy: `setProperties` with the map from `getProperties()`.** `def p = message.getProperties(); p.put('x', 1);
+  message.setProperties(p)` emptied all properties, because the exchange's own map was cleared before it was copied.
+  The map is now copied first (an assumption as for the rest of `setProperties`: not verified on a tenant).
+- **Flow Steps: the null-property warning of Router, Filter, Splitter and Converter.** When one of their expressions
+  is evaluated with Camel Simple and an input property is `null`, the warning that it is left out now shows in the
+  result, in the app and through MCP's `run_flow_step`, as it already did for a Content Modifier and a script. The
+  Router's result in the app now shows diagnostics.
+- **MCP: `read_file` with `startChar`** now lists a Groovy script's `functions` too.
+- **Syntax colours in large editors.** An output (or a file opened into an editor) with more than 300,000 lines or
+  20 MB was shown without syntax colours, folding or sticky scroll, because Monaco switches them off for a model
+  that is that large when it is created; an input pasted into an open editor kept them. Every editor now keeps them
+  whatever the size.
+- The engines' `--help` lists the header and property type `null`; the Groovy engines' help lists the types at all.
+
+### Security
+
+- **DOMPurify 3.5.0 in the UI.** Monaco 0.57 bundles its own DOMPurify 3.4.15, which has published advisories
+  (GHSA-hrxw-jjj6-2g2j and others); the build now gives Monaco the DOMPurify package instead. Monaco calls it only
+  with `RETURN_DOM_FRAGMENT`, not the `IN_PLACE`, `SAFE_FOR_TEMPLATES` or XHTML modes the advisories name, so they
+  were not reachable in the app as far as checked.
+- **serde_json 1.0.157 in the desktop shell and MCP server**, which fixes a stack overflow on deeply nested input
+  (RUSTSEC-2026-0650) and two smaller issues; `pin-project-lite` 0.2.19 replaces a yanked version.
+- **Jackson 2.21.7 in the Groovy engine 2.x** (for `groovy-yaml` and `groovy-toml`, moved to other package names
+  so scripts do not see it) instead of 2.19.2, which has published advisories; SnakeYAML comes as 2.5 with it.
+  Camel 3.14.7 keeps its two advisories (CVE-2025-27636, CVE-2025-29891, the header filter of incoming Camel
+  endpoints): it is the tenant's version, and the engines have no Camel endpoints (now also in `SECURITY.md`).
+- **Vite 8.3.8 for building the UI** instead of 8.3.6, whose development server permitted remote code execution
+  when exposed to the network (GHSA-p4f5-76q4-ffq7); the project never exposes it, and the app does not ship it.
+- `serde` 1.0.230 in the desktop shell instead of the yanked 1.0.229.
+
 ## [0.8.0] - 2026-11-26
 
 ### Added
@@ -569,7 +640,8 @@ First public release.
   supported.
 - The installers and engine jars include the licence texts and notices of the bundled components.
 
-[Unreleased]: https://github.com/jsevenheck/cpi-workbench/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/jsevenheck/cpi-workbench/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/jsevenheck/cpi-workbench/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/jsevenheck/cpi-workbench/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/jsevenheck/cpi-workbench/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/jsevenheck/cpi-workbench/compare/v0.5.0...v0.6.0

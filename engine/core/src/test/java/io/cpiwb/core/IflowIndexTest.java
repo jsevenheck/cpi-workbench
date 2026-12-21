@@ -71,6 +71,24 @@ class IflowIndexTest {
         assertEquals(List.of("Outbound_Orders/SequenceFlow_2/expressionType"), where(hits(Map.of("query", "expressionType"))));
     }
 
+    /** One name, different values in different iFlows: each names the others; the same value or no value does not. */
+    @Test
+    void aParameterNamesTheIflowsThatGiveItAnotherValue() {
+        java.util.function.BiFunction<String, String, Map<String, Object>> param =
+                (name, value) -> Json.o().with("name", name).with("value", value);
+        List<Object> iflows = List.of(
+                Json.o().with("iflow", "A").with("parameters", List.of(param.apply("Host", "a.example.com"), param.apply("Port", "22"))),
+                Json.o().with("iflow", "B").with("parameters", List.of(param.apply("Host", "b.example.com"), param.apply("Port", "22"))),
+                Json.o().with("iflow", "C").with("parameters", List.of(param.apply("Host", null))));
+        IflowIndex.otherValues(iflows);
+        Map<String, Object> aHost = (Map<String, Object>) ((List<Object>) ((Map<String, Object>) iflows.get(0)).get("parameters")).get(0);
+        assertEquals(List.of(Map.of("iflow", "B", "value", "b.example.com")), aHost.get("otherValues"));
+        Map<String, Object> aPort = (Map<String, Object>) ((List<Object>) ((Map<String, Object>) iflows.get(0)).get("parameters")).get(1);
+        assertNull(aPort.get("otherValues"), "the same value everywhere");
+        Map<String, Object> cHost = (Map<String, Object>) ((List<Object>) ((Map<String, Object>) iflows.get(2)).get("parameters")).get(0);
+        assertNull(cHost.get("otherValues"), "no value of its own: flagged as no value instead");
+    }
+
     @Test
     void parameterOverview() throws Exception {
         List<Object> iflows = (List<Object>) IflowIndex.index(project()).get("iflows");

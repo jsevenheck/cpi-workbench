@@ -114,10 +114,12 @@ public abstract class MessageSupport<A> {
     }
 
     public void setProperties(Map<String, Object> properties) {
+        // A copy first: the map may be the one getProperties returned, which clear() would empty.
+        Map<String, Object> copy = properties == null ? Map.of() : new java.util.LinkedHashMap<>(properties);
         exchange.getProperties().clear();
-        if (properties != null) {
-            exchange.getProperties().putAll(properties);
-        }
+        // Assumption: each entry as setProperty, so a null value is left out as Camel's setProperty does;
+        // putAll threw an NPE (ConcurrentHashMap). What a tenant does with a null value is not verified.
+        copy.forEach(exchange::setProperty);
     }
 
     /** The attachments' contents by name; writes to this map add or replace attachments. */

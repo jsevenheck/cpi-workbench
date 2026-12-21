@@ -72,10 +72,13 @@ pub fn resolve(value: &str, params: &HashMap<String, String>) -> Option<String> 
     replaced.then(|| out + &value[at..])
 }
 
+/// The values of one kind: each value's text, number of places and what its parameters resolve to.
+type Values = Vec<(String, usize, BTreeSet<String>)>;
+
 /// The overview: each distinct address, credential, queue, key alias and file the iFlows use, with the number of
 /// places, most used first, and what its parameters resolve to.
 pub fn inventory(index: &[Value]) -> Value {
-    let mut groups: Vec<(&str, &str, Vec<(String, usize, BTreeSet<String>)>)> =
+    let mut groups: Vec<(&str, &str, Values)> =
         KINDS.iter().map(|(k, l)| (*k, *l, Vec::new())).collect();
     for i in index {
         let params = parameter_values(i);
@@ -114,6 +117,20 @@ pub fn matching_parameters(index: &[Value], query: &str) -> Vec<Value> {
         let mut i = i.clone();
         i["parameters"] = Value::Array(ps);
         (!list(&i["parameters"]).is_empty()).then_some(i)
+    }).collect()
+}
+
+/// Each iFlow's headers and properties whose name contains the query (ignoring case); iFlows without one left out.
+pub fn matching_variables(index: &[Value], query: &str) -> Vec<Value> {
+    let q = query.trim().to_lowercase();
+    if q.is_empty() {
+        return Vec::new();
+    }
+    index.iter().filter_map(|i| {
+        let vs: Vec<Value> = list(&i["variables"]).iter().filter(|v| s(&v["name"]).to_lowercase().contains(&q)).cloned().collect();
+        let mut i = i.clone();
+        i["variables"] = Value::Array(vs);
+        (!list(&i["variables"]).is_empty()).then_some(i)
     }).collect()
 }
 
@@ -180,6 +197,12 @@ mod tests {
         for c in list(&f["parameters"]) {
             let got: Vec<Value> = matching_parameters(index, s(&c["query"])).iter()
                 .map(|i| json!([i["iflow"], list(&i["parameters"]).iter().map(|p| p["name"].clone()).collect::<Vec<_>>()]))
+                .collect();
+            assert_eq!(Value::Array(got), c["expected"], "{}", c["query"]);
+        }
+        for c in list(&f["variables"]) {
+            let got: Vec<Value> = matching_variables(index, s(&c["query"])).iter()
+                .map(|i| json!([i["iflow"], list(&i["variables"]).iter().map(|v| v["name"].clone()).collect::<Vec<_>>()]))
                 .collect();
             assert_eq!(Value::Array(got), c["expected"], "{}", c["query"]);
         }

@@ -16,8 +16,8 @@ and notices as their projects publish them. It is copied into every engine jar
 | Apache Commons Lang | 3.20.0 | Apache-2.0 | Groovy engines | [`apache-commons/`](apache-commons/) |
 | Apache Commons Codec | 1.16.1 | Apache-2.0 | Groovy engine 1.x | [`apache-commons/`](apache-commons/) |
 | Jackson (databind, core, annotations) | 2.21.7 | Apache-2.0 (core bundles FastDoubleParser and Schubfach, MIT) | Groovy engine 1.x | [`jackson/2.21/`](jackson/2.21/) |
-| Jackson (databind, core, annotations, YAML and TOML formats; moved to `io.cpiwb.shaded.jackson`) | 2.19.2 | Apache-2.0 (core bundles FastDoubleParser, MIT, and fast_float, MIT) | Groovy engine 2.x | [`jackson/2.19/`](jackson/2.19/) |
-| SnakeYAML (moved to `io.cpiwb.shaded.snakeyaml`) | 2.4 | Apache-2.0 | Groovy engine 2.x | [`Apache-2.0.txt`](Apache-2.0.txt) |
+| Jackson (databind, core, annotations, YAML and TOML formats; moved to `io.cpiwb.shaded.jackson`) | 2.21.7 | Apache-2.0 (core bundles FastDoubleParser and Schubfach, MIT) | Groovy engine 2.x | [`jackson/2.21/`](jackson/2.21/) |
+| SnakeYAML (moved to `io.cpiwb.shaded.snakeyaml`) | 2.5 | Apache-2.0 | Groovy engine 2.x | [`Apache-2.0.txt`](Apache-2.0.txt) |
 | JavaBeans Activation (`com.sun.activation`) | 1.2.0 | CDDL-1.1 or GPL-2.0 with Classpath Exception | Groovy engines | [`jakarta-activation-jaxb/`](jakarta-activation-jaxb/) |
 | SLF4J | 1.7.36 | MIT | Groovy engines | [`slf4j/`](slf4j/) |
 | OpenJDK class library | 21 (JRE and native images) | GPL-2.0 with Classpath Exception | installers: bundled JRE and native XML engines | [`openjdk/`](openjdk/); the bundled JRE also has its own `legal/` folder |

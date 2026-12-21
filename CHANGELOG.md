@@ -27,6 +27,10 @@ of its version.
   large package. The index now groups the values once per name: the tab's *differs* lists each other value with its
   iFlows, and MCP's `iflow_where_used` marks such parameters `differs` and lists the values in `parameterValues`
   (replacing `otherValues`).
+- **Dependencies.** Tauri 2.13 (crate 2.13.0, CLI and API 2.13.0, which moves the Linux build to gtk-rs 0.19 / 0.22),
+  the dialog plugin 2.9.0, Monaco 0.58 and Svelte 5.60.2, each the newest release at least two weeks old.
+  TypeScript stays on 6: only svelte-check 4.8, released less than two weeks ago, accepts TypeScript 7. The engines'
+  runtimes (Saxon, Groovy, Camel, Java) are unchanged.
 
 ## [0.9.0] - 2026-12-21
 

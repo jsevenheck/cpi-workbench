@@ -359,8 +359,8 @@ Features, for a later release:
   samples whose elements use several namespaces would need one file per namespace with `xs:import`. Not derived
   from an XSLT, whose output depends on its input (`xsl:copy-of`, identity templates, computed names).
 * Code signing and automatic update installation (§10.2); the manual update check exists.
-* From the iFlowTailor review (§10.5, W12): names an XPath reads as `$name` in Where used; whether headers and
-  properties cross a ProcessDirect call (needs SAP's documentation or a probe first).
+* From the iFlowTailor review (§10.5, W12): whether headers and properties cross a ProcessDirect call (needs SAP's
+  documentation or a probe first). Names an XPath reads as `$name` are listed in Where used (Unreleased).
 * Considered and still open (W12): a Markdown document per iFlow, a diff of two exports of one iFlow, review
   rules for iFlows, generated Spock / JUnit tests for scripts, a read-only view of Message Mappings, Groovy
   snippets.

@@ -218,7 +218,10 @@ come with the app; **Save** asks where to keep them, once a project is open. As 
     steps set (or delete) and read each name: Content Modifier rows (a Delete row sets nothing; only an expression row
     or body is read as Camel Simple, after its `{{parameters}}` are resolved), `${header.x}` and `${property.x}` in
     any other setting (found as text, also where an adapter does not evaluate them), and the
-    scripts' `getHeader`, `setHeader`, `getProperty` and `setProperty` calls with a literal name. Scripts are read as
+    scripts' `getHeader`, `setHeader`, `getProperty` and `setProperty` calls with a literal name, and `$name` in the
+    XPath settings (a Content Modifier's XPath rows, Filter, XML Router conditions, Splitter, Gather, Message Digest).
+    Camel reads an XPath's `$name` as the header, else the exchange property, which is known only at run time: it is
+    listed as a property when the iFlow sets only a property of that name, else as a header. Scripts are read as
     text, not run: a name built at run time is missing and a call in a comment counts. *Not set here* marks a name
     that is read but that no step of the iFlow sets (it comes from the sender, an adapter, the runtime or a calling
     iFlow). Header names are compared ignoring case, as Camel does; property names are not. A script that is not in the

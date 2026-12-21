@@ -206,6 +206,7 @@ public final class IflowIndex {
                 kind + "\u0000" + (kind.equals("header") ? name.toLowerCase(Locale.ROOT) : name),
                 k -> Json.o().with("name", name).with("kind", kind)
                         .with("sets", new ArrayList<>()).with("reads", new ArrayList<>()));
+        List<Object[]> xpaths = new ArrayList<>(); // XPath settings: expression, element, step name, how
         // A Content Modifier's tables and body are read from its step below: only an expression is Camel Simple.
         java.util.Set<Object> modifiers = new java.util.HashSet<>();
         for (Map<String, Object> step : e.steps) {
@@ -251,6 +252,9 @@ public final class IflowIndex {
                                         id, id, stepName, "Content Modifier: " + name + " from expression");
                             }
                         }
+                        if (type.equals("xpath")) {
+                            xpaths.add(new Object[] {value, id, stepName, "Content Modifier: " + name + " from XPath"});
+                        }
                         if (!value.isEmpty() && (type.equals("header") || type.equals("property") || type.equals("exchangeproperty"))) {
                             use(variable.apply(type.equals("header") ? "header" : "property", value), "reads", id, id, stepName,
                                     "Content Modifier: " + name + " from " + type);
@@ -263,6 +267,23 @@ public final class IflowIndex {
                     while (m.find()) {
                         use(variable.apply(m.group(1).startsWith("header") ? "header" : "property", m.group(2)), "reads",
                                 id, id, stepName, "Content Modifier: body");
+                    }
+                }
+            } else if (XPATH_SETTINGS.containsKey(step.get("type"))) {
+                Map<String, Object> config = (Map<String, Object>) step.get("config");
+                String type = (String) step.get("type");
+                if ("router".equals(type)) {
+                    for (Object o : (List<Object>) config.getOrDefault("routes", List.of())) {
+                        Map<String, Object> route = (Map<String, Object>) o;
+                        if ("xml".equals(route.get("expressionType"))) {
+                            xpaths.add(new Object[] {String.valueOf(route.getOrDefault("condition", "")), id, stepName,
+                                    "Router: " + route.get("name") + " condition"});
+                        }
+                    }
+                } else if (!"splitter".equals(type) || "xpath".equals(config.getOrDefault("expressionType", "xpath"))) {
+                    for (String key : XPATH_SETTINGS.get(type)) {
+                        xpaths.add(new Object[] {String.valueOf(config.getOrDefault(key, "")), id, stepName,
+                                XPATH_LABELS.get(type) + ": " + key});
                     }
                 }
             } else if ("groovy".equals(step.get("type")) && step.get("file") != null) {
@@ -291,6 +312,18 @@ public final class IflowIndex {
                 }
             }
         }
+        // $name in an XPath: Camel's variable resolver gives the header, else the exchange property (F39). Which one
+        // is known only at run time, so it is listed under the kind a step of this iFlow sets, else as a header.
+        for (Object[] x : xpaths) {
+            for (String name : xpathVariables((String) x[0])) {
+                Json.Obj header = byName.get("header\u0000" + name.toLowerCase(Locale.ROOT));
+                Json.Obj property = byName.get("property\u0000" + name);
+                boolean headerSet = header != null && !((List<Object>) header.get("sets")).isEmpty();
+                boolean propertySet = property != null && !((List<Object>) property.get("sets")).isEmpty();
+                String kind = !headerSet && propertySet ? "property" : "header";
+                use(variable.apply(kind, name), "reads", x[1], x[1], x[2], x[3] + " ($" + name + ", header else property)");
+            }
+        }
         List<Object> out = new ArrayList<>();
         for (Json.Obj v : byName.values()) {
             boolean set = ((List<Object>) v.get("sets")).stream()
@@ -298,6 +331,37 @@ public final class IflowIndex {
             out.add(v.with("notSet", !set && !((List<Object>) v.get("reads")).isEmpty()));
         }
         return out;
+    }
+
+    /** The XPath settings of each flow step type (the router's are its XML conditions), and how the tab names them. */
+    private static final Map<String, List<String>> XPATH_SETTINGS = Map.of("filter", List.of("expression"),
+            "router", List.of(), "splitter", List.of("expression"), "gather", List.of("sourceXPath", "targetXPath"),
+            "messageDigest", List.of("filter"));
+    private static final Map<String, String> XPATH_LABELS = Map.of("filter", "Filter", "splitter", "Splitter",
+            "gather", "Gather", "messageDigest", "Message Digest");
+    private static final Pattern XPATH_STRING = Pattern.compile("\"[^\"]*\"|'[^']*'");
+    private static final Pattern XPATH_VAR = Pattern.compile("\\$([A-Za-z_][\\w.-]*+)(?!:)");
+    private static final Pattern XPATH_BOUND = Pattern.compile("\\b(?:for|let|some|every)\\s+\\$([A-Za-z_][\\w.-]*)|,\\s*\\$([A-Za-z_][\\w.-]*)\\s+(?:in|:=)");
+
+    /**
+     * The unprefixed variables an XPath reads, without those it binds itself (for, let, some, every) and without text in
+     * string literals. Read as text: a heuristic, as for the scripts.
+     */
+    static java.util.Set<String> xpathVariables(String xpath) {
+        String code = XPATH_STRING.matcher(xpath).replaceAll("''");
+        java.util.Set<String> bound = new java.util.HashSet<>();
+        Matcher b = XPATH_BOUND.matcher(code);
+        while (b.find()) {
+            bound.add(b.group(1) != null ? b.group(1) : b.group(2));
+        }
+        java.util.Set<String> names = new java.util.LinkedHashSet<>();
+        Matcher m = XPATH_VAR.matcher(code);
+        while (m.find()) {
+            if (!bound.contains(m.group(1))) {
+                names.add(m.group(1));
+            }
+        }
+        return names;
     }
 
     /** A setting with its {@code {{parameters}}} replaced by their values; one without a value stays as written. */

@@ -11,7 +11,7 @@
 //!   (`files.rs`, `reference.rs`), so that an
 //!   agent without file access of its own (Claude Desktop) can work in the project; one prompt. No
 //!   resources, logging, sampling or roots.
-//! * Scope: one project folder (`--project`; default `CLAUDE_PROJECT_DIR`, else the working directory), or with
+//! * Scope: one project folder (`--project`; default `CLAUDE_PROJECT_DIR`, else the working directory when it is a project, else a temporary one), or with
 //!   `--workspace` the folders directly inside it, one at a time (`open_project`). Every engine call carries the
 //!   open project (`project.request`, as the desktop app's), so switching needs no engine restart. Files are read through the engines, which refuse paths outside the project. Groovy scripts run without a sandbox, as in
 //!   the app; docs/mcp.md says so.
@@ -57,8 +57,11 @@ XSLT mappings (Saxon-HE 9.9 like CPI, or 12), Groovy scripts (Script API 1.x on 
 2.x on Groovy 4, both on Camel 3.14) and Message Mapping functions, XSD validation, XPath and the flow steps Content \
 Modifier, Filter, Router, Splitter, Gather, Converter, Encoder, Decoder and Message Digest, as the tabs of the CPI \
 Workbench app do.\n\
-How to work: call project_info first (files, iFlow steps with their configuration, runtimes). When it lists \
-projects (a workspace) and no project is open, ask the user which one, or open_project the one the task names \
+No project is needed to check a step you or the user wrote: give the run tools its source and a sample message inline \
+and chain the steps by runId. When project_info says temporary, the files you save (an XSLT include, a schema, \
+platform/ data, an imported iFlow) serve this session only: give the user the final sources in the chat.\n\
+How to work in a project: call project_info first (files, iFlow steps with their configuration, runtimes). When it lists \
+projects (a workspace), no project is open and the task needs a project's files, ask the user which one, or open_project the one the task names \
 (create: true for a new integration; import_iflow then imports a tenant export). iflow_diagram shows how a message \
 travels through an iFlow (steps in order, a Router's routes and conditions, adapters); iflow_where_used finds where \
 a host, credential, queue or {{parameter}} is used. Read the input \
@@ -121,6 +124,8 @@ pub struct Server {
     project: Mutex<Option<PathBuf>>,
     /// With `--workspace`: the folder whose subfolders `open_project` opens.
     workspace: Option<PathBuf>,
+    /// The project is this session's own and is deleted when the server stops.
+    temporary: bool,
     /// Tool calls hold it shared, `open_project` exclusively: a call runs on one project from start to end.
     switching: RwLock<()>,
     runs: runs::Runs,
@@ -131,7 +136,11 @@ pub struct Server {
 
 /// Entry point for `cpi-workbench mcp [--project <folder> | --workspace <folder>]`. Returns the process exit code.
 pub fn main(args: &[String], resource_dir: Option<PathBuf>, cache_dir: Option<PathBuf>) -> i32 {
-    let folder = match parse_args(args) {
+    let parsed = parse_args(args).and_then(|f| {
+        let temporary = if f == Folder::Temporary { Some(temporary_project()?) } else { None };
+        Ok((f, temporary))
+    });
+    let (folder, temporary) = match parsed {
         Ok(f) => f,
         Err(e) => {
             eprintln!("cpi-workbench mcp: {e}\nUsage: cpi-workbench mcp [--project <folder> | --workspace <folder>]");
@@ -141,8 +150,11 @@ pub fn main(args: &[String], resource_dir: Option<PathBuf>, cache_dir: Option<Pa
     let engines = Arc::new(Engines::default());
     *engines.resource_dir.lock().unwrap() = resource_dir;
     *engines.cache_dir.lock().unwrap() = cache_dir;
-    let what = if matches!(folder, Folder::Workspace(_)) { "workspace" } else { "project" };
-    let (Folder::Project(dir) | Folder::Workspace(dir)) = &folder;
+    let (what, dir) = match &folder {
+        Folder::Project(d) => ("project", d),
+        Folder::Workspace(d) => ("workspace", d),
+        Folder::Temporary => ("temporary project", temporary.as_ref().unwrap()),
+    };
     eprintln!("cpi-workbench mcp: {what} {}; runtimes {:?}", dir.display(), engines.available());
     let idle = engines.clone();
     std::thread::spawn(move || loop {
@@ -152,10 +164,16 @@ pub fn main(args: &[String], resource_dir: Option<PathBuf>, cache_dir: Option<Pa
     let server = Arc::new(match folder {
         Folder::Project(dir) => Server::new(engines.clone(), Some(dir)),
         Folder::Workspace(dir) => Server::in_workspace(engines.clone(), dir),
+        Folder::Temporary => Server::in_temporary(engines.clone(), temporary.clone().unwrap()),
     });
     // Requests still running when stdin closes are dropped: the client no longer reads their answers.
     drop(serve(server, std::io::stdin().lock(), Arc::new(Mutex::new(std::io::stdout()))));
     engines.shutdown();
+    if let Some(dir) = temporary {
+        if let Err(e) = std::fs::remove_dir_all(&dir) {
+            eprintln!("cpi-workbench mcp: temporary project {} not deleted: {e}", dir.display());
+        }
+    }
     0
 }
 
@@ -164,6 +182,8 @@ pub fn main(args: &[String], resource_dir: Option<PathBuf>, cache_dir: Option<Pa
 enum Folder {
     Project(PathBuf),
     Workspace(PathBuf),
+    /// No folder given and none to take: a project of its own for this session.
+    Temporary,
 }
 
 fn parse_args(args: &[String]) -> Result<Folder, String> {
@@ -182,13 +202,34 @@ fn parse_args(args: &[String]) -> Result<Folder, String> {
     if let Some(w) = workspace {
         return Ok(Folder::Workspace(existing_folder(Path::new(&w), "workspace")?));
     }
-    // Default: the project Claude Code runs in (it sets CLAUDE_PROJECT_DIR for the servers it starts),
-    // else the working directory.
-    let dir = match project.or_else(|| std::env::var("CLAUDE_PROJECT_DIR").ok().filter(|d| !d.is_empty())) {
-        Some(p) => PathBuf::from(p),
-        None => std::env::current_dir().map_err(|e| e.to_string())?,
-    };
-    Ok(Folder::Project(existing_folder(&dir, "project")?))
+    // Default: the project Claude Code runs in (it sets CLAUDE_PROJECT_DIR for the servers it starts).
+    match project.or_else(|| std::env::var("CLAUDE_PROJECT_DIR").ok().filter(|d| !d.is_empty())) {
+        Some(p) => Ok(Folder::Project(existing_folder(Path::new(&p), "project")?)),
+        None => Ok(std::env::current_dir().map_or(Folder::Temporary, |d| folder_from(&d))),
+    }
+}
+
+/// The working directory when it is a CPI Workbench project, else a temporary one: Claude Desktop starts servers in
+/// a folder of its own or the system's, which is no project.
+fn folder_from(cwd: &Path) -> Folder {
+    let is_project = cwd.join("cpi-workbench.json").is_file()
+        || ["iflows", "mappings", "schemas", "scripts", "platform"].iter().any(|d| cwd.join(d).is_dir());
+    match existing_folder(cwd, "project") {
+        Ok(dir) if is_project => Folder::Project(dir),
+        _ => Folder::Temporary,
+    }
+}
+
+/// A new, empty folder in the temp folder, readable by this user only.
+fn temporary_project() -> Result<PathBuf, String> {
+    let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos());
+    let dir = std::env::temp_dir().join(format!("cpi-workbench-mcp-{}-{nanos}", std::process::id()));
+    #[cfg_attr(not(unix), allow(unused_mut))]
+    let mut builder = std::fs::DirBuilder::new();
+    #[cfg(unix)]
+    std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
+    builder.create(&dir).map_err(|e| format!("temporary project {}: {e}", dir.display()))?;
+    existing_folder(&dir, "temporary project")
 }
 
 /// The folder's canonical path, without Windows' `\\?\` prefix, which Java refuses.
@@ -363,13 +404,22 @@ fn supported_versions() -> Vec<&'static str> {
 
 impl Server {
     pub fn new(engines: Arc<Engines>, project: Option<PathBuf>) -> Self {
-        Server { engines, project: Mutex::new(project), workspace: None, switching: RwLock::new(()),
+        Server { engines, project: Mutex::new(project), workspace: None, temporary: false, switching: RwLock::new(()),
             runs: runs::Runs::default(), writes: Mutex::new(()) }
     }
 
     /// A server without an open project that opens the folders inside `workspace` (`open_project`).
     pub fn in_workspace(engines: Arc<Engines>, workspace: PathBuf) -> Self {
         Server { workspace: Some(workspace), ..Server::new(engines, None) }
+    }
+
+    /// A server that was given no folder and works in the temporary project `dir`.
+    pub fn in_temporary(engines: Arc<Engines>, dir: PathBuf) -> Self {
+        Server { temporary: true, ..Server::new(engines, Some(dir)) }
+    }
+
+    pub fn is_temporary(&self) -> bool {
+        self.temporary
     }
 
     pub fn engines(&self) -> &Engines {

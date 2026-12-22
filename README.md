@@ -78,8 +78,8 @@ For Claude Code on Windows, add `.mcp.json` to the project:
     "command": "${LOCALAPPDATA}\\CPI Workbench\\cpi-workbench.exe", "args": ["mcp"] } } }
 ```
 
-The app window need not be open. Claude Desktop and Codex name a folder instead: `--project` for one project, or
-`--workspace` for a folder with one project per integration, which the agent opens and creates as needed.
+The app window need not be open. In Claude Desktop the same `"args": ["mcp"]` works without a project, for sources
+written in the chat (use the full path as `command`). To work with files, name a folder: `--project` for one project, or `--workspace` for a folder with one project per integration, which the agent opens and creates as needed.
 Configurations, other platforms and server privileges: [MCP setup](docs/mcp.md#setup).
 
 ## Documentation and contributing

@@ -36,9 +36,27 @@ so the file can be committed with the project. On macOS, use the path from the t
 Code asks once before it starts the servers of a project's `.mcp.json`. Instead of the file, one
 command adds the server for you alone: `claude mcp add cpi-workbench -- <executable> mcp`.
 
-**Claude Desktop** (*Settings → Developer → Edit Config*, `claude_desktop_config.json`) and other
-clients without a project folder name the folder the server works in. For several integrations, give a
-**workspace**: a folder that holds one project folder per integration (`C:\work\cpi\Orders`,
+**Claude Desktop** (*Settings → Developer → Edit Config*, `claude_desktop_config.json`) works **without a project**:
+
+```json
+{
+  "mcpServers": {
+    "cpi-workbench": {
+      "command": "C:\\Users\\<user>\\AppData\\Local\\CPI Workbench\\cpi-workbench.exe",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+The agent then checks the scripts, mappings, schemas and flow steps it writes in the chat directly: *"We build this
+iFlow like so …; check with CPI Workbench that the scripts run and the XSLT gives the right output."* The server
+works in a **temporary project** of its own, so every tool works, also those that need files (an XSLT include,
+`platform/` data for a script, an imported iFlow). The folder is in the system's temp folder and is deleted when the
+server stops (when the client ends it by force, it can stay behind). What should last, the agent gives you in the
+chat. `project_info` says `temporary` in this case.
+
+To work with files that stay, name a folder. For several integrations, give a **workspace**: a folder that holds one project folder per integration (`C:\work\cpi\Orders`,
 `C:\work\cpi\Billing`, …), with one entry for all of them:
 
 ```json
@@ -52,7 +70,7 @@ clients without a project folder name the folder the server works in. For severa
 }
 ```
 
-The server then starts without a project. `project_info` lists the workspace's folders under `projects`, and
+The server then starts without an open project; the run tools take sources given inline at once. `project_info` lists the workspace's folders under `projects`, and
 `open_project` opens one of them, or creates a new one with `create: true` (the layout of the app's
 *Import iFlow…* without a project). The agent works in one project at a time and never outside the workspace (hidden folders such as `.git` are
 neither listed nor opened);
@@ -69,10 +87,11 @@ args = ["mcp", "--workspace", 'C:\work\cpi']   # or "--project", 'C:\work\my-cpi
 
 In both, replace `<user>` with your Windows user name (the folder under `C:\Users`) and the folder with yours,
 then restart the client. With the `.msi`, the executable is `C:\Program Files\CPI Workbench\cpi-workbench.exe`.
-The folder must exist; a workspace may start empty.
+A folder you name must exist; a workspace may start empty.
 
-The project folder is `--project`, else `CLAUDE_PROJECT_DIR`, else the server's working directory; with
-`--workspace`, the folder `open_project` opened.
+The project folder is `--project`, else `CLAUDE_PROJECT_DIR`, else the server's working directory if it is a CPI
+Workbench project (it has `cpi-workbench.json` or a folder `iflows`, `mappings`, `schemas`, `scripts` or `platform`), else
+the temporary project; with `--workspace`, the folder `open_project` opened.
 From a repository checkout, a debug build works too (`app/src-tauri/target/debug/cpi-workbench mcp`);
 it finds the checkout's engine jars.
 
@@ -177,7 +196,7 @@ lists what is verified against CPI.
 
 ## What the server can access
 
-* **Files:** only the project folder (with `--workspace`, the project `open_project` opened; it opens or
+* **Files:** only the project folder (without one, the temporary project; with `--workspace`, the project `open_project` opened; it opens or
   creates only folders directly inside the workspace, and refuses hidden folders such as `.git` and any link
   that leads outside it). Bodies, mappings, scripts and schemas are read through the
   engines, which refuse paths outside the project, as in the app ([What a run can access](user-guide.md#what-a-run-can-access)).

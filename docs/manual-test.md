@@ -180,6 +180,7 @@ Use a copy of `examples/demo-project`. Setup details: [MCP server](mcp.md).
 | 5.19 | *"Which functions do the iFlow's scripts have, and does every script step call one that exists?"* | `read_file` on each script lists its `functions`; `project_info` marks a step with `functionFound: false` if its function is missing. Nothing runs. |
 | 5.20 | *"Run the steps of the route the Router takes for <a sample message>, in order."* | `run_flow_step` on the Router, then the route's steps with `run_flow_step`, `run_groovy` or `run_xslt`, each taking the previous result by `messageFrom`. |
 | 5.21 | *"Derive an XSD from inputs/order.xml and check the file against it."* | `derive_xsd`, then `validate_xsd`: valid. The agent calls the schema a draft; nothing is saved. |
+| 5.22 | Claude Desktop with `"args": ["mcp"]` alone, restarted: *"Write a Groovy script that sets the header OrderType from the body's type attribute and an XSLT that renames Order to SalesOrder, and check both with CPI Workbench."* | The agent runs both without asking for a project or folder and shows the sources in the chat. After quitting Claude Desktop, no `cpi-workbench-mcp-…` folder is left in `%TEMP%`. |
 
 `.mcp.json` for the `setup.exe` install (for the `.msi`: `C:\\Program Files\\CPI Workbench\\cpi-workbench.exe`):
 

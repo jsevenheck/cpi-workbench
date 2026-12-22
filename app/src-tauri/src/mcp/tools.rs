@@ -392,6 +392,10 @@ pub fn call(server: &Server, name: &str, args: &Args) -> Result<Value, String> {
     if args.get("brief").and_then(Value::as_bool) == Some(true) {
         runs::brief(&mut result, args.get(RESOLVED_INPUT).unwrap_or(&Value::Null));
     }
+    if server.is_temporary() && matches!(name, "project_info" | "save_file" | "import_iflow") {
+        result["temporary"] = json!("The server was given no folder, so this project is temporary: every tool works in it, \
+            but its files are deleted when the server stops. Give the user the final sources in the chat.");
+    }
     Ok(result)
 }
 

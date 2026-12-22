@@ -6,7 +6,7 @@ of its version.
 
 ## [Unreleased]
 
-## [0.10.0] - 2026-12-22
+## [0.10.0] - 2026-12-23
 
 ### Added
 
@@ -19,9 +19,16 @@ of its version.
 - **Where used: XPath variables.** *Headers and properties* also lists the names an XPath reads as `$name`: a
   Content Modifier's XPath rows, Filter and XML Router conditions. Camel reads `$name` as the header, else
   the exchange property, so such a read is listed as a property only when the iFlow sets just a property of that name. Read as text, without names the XPath binds itself (`for`, `let`).
+- **MCP without a project.** `cpi-workbench mcp` without a folder, as Claude Desktop starts it, works in a temporary
+  project of its own: an agent checks the scripts, mappings, schemas and flow steps it writes in the chat at once, and
+  can save what a step reads (an XSLT include, `platform/` data) or import an iFlow. The folder is deleted when the
+  server stops; `project_info`, `save_file` and `import_iflow` say `temporary`.
 
 ### Changed
 
+- **MCP: the working directory is the project only if it is one** (it has `cpi-workbench.json` or a folder `iflows`,
+  `mappings`, `schemas`, `scripts` or `platform`). Before, any working directory was taken. `--project`, `--workspace`
+  and Claude Code's project folder work as before.
 - **Where used: differing parameter values once per name.** Each parameter that another iFlow gives a different value
   was listed with every other iFlow's value, n × (n − 1) entries for n iFlows, which made MCP cut the overview of a
   large package. The index now groups the values once per name: the tab's *differs* lists each other value with its

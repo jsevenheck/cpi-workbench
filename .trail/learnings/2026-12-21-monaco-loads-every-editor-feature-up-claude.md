@@ -3,7 +3,7 @@ title: "Monaco loads every editor feature up front; dependency updates take the 
 author: Claude
 date: 2026-12-21
 branch: claude/admiring-bell-ux7bwr
-cost: { minutes: 52, tokens: 2376374 }
+cost: { minutes: 63, tokens: 2933398 }
 id: l-7100c1cf
 scope: repo
 status: active
@@ -30,6 +30,8 @@ touches:
 - The owner, 2026-11-24: the start screen offers Import iFlow next to Open folder. Pick the zip, then a save dialog names the new project folder; the engine creates it (createDirectory, so an existing folder is refused, never initialized). A failed import leaves the new project open with the error and deletes nothing. The MCP import still needs an open project.
 - The owner, 2026-11-24: an empty Where used search shows the overview of addresses, credentials, queues, keys and files, then the parameters; no Search/Parameters switch.
 - `$name` counts as a read of the header, else the property, only in those three places: the evidence (F39 and the fidelity row "XPath variables") covers nothing else. Listed under the kind the iFlow sets; a Content Modifier's Delete is not a set.
+- The user, 2026-12-22: an agent in Claude Desktop must be able to check the scripts and mappings it writes in the chat without a configured folder.
+- Without --project, --workspace or CLAUDE_PROJECT_DIR the server creates a temporary project per session and deletes it at the end. The working directory counts only when it looks like a CPI Workbench project.
 
 ## Tried and ruled out
 - `cargo update -p tauri --precise 2.13.0` alone: tauri-plugin-dialog 2.8.4 pins tauri-utils ~2.10, so the tauri family has to move together.
@@ -38,6 +40,11 @@ touches:
 - Listing it for Splitter, Gather and Message Digest too (first version on this branch): no source shows CPI resolves it there, the simulator does not either, and the import cannot read the digest's filter at all (F62).
 
 In the code: IflowIndex.variables, xpathVariables
+- Only inline sources, no project: includes, platform data and iFlow import would still fail.
+- Keeping any working directory as the project: Claude Desktop starts servers in a folder that is none.
+- A temporary project in a workspace without an open project: a save would land in the temp folder instead of the workspace unnoticed, so files still need open_project there.
+
+In the code: mcp/mod.rs folder_from, temporary_project, Server::in_temporary; mcp-smoke.mjs checks it on the release build.
 
 ## Watch out
 - Tauri 2.13 moves the Linux build from gtk-rs 0.18 to 0.19 / 0.22; the GTK/WebKit dev packages that built 0.18 build it too.

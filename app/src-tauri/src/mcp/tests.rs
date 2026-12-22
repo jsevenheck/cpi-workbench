@@ -826,6 +826,69 @@ fn the_server_takes_a_project_or_a_workspace() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// Without a folder: the working directory only when it is a project, else a temporary one of the server's own.
+#[test]
+fn without_a_folder_the_project_is_temporary() {
+    let cwd = temporary_project().unwrap();
+    assert_ne!(cwd, temporary_project().inspect(|d| std::fs::remove_dir(d).unwrap()).unwrap(), "each session its own");
+    std::fs::write(cwd.join("notes.txt"), "x").unwrap();
+    assert_eq!(folder_from(&cwd), Folder::Temporary);
+    assert_eq!(folder_from(&cwd.join("gone")), Folder::Temporary);
+    std::fs::create_dir(cwd.join("mappings")).unwrap();
+    assert_eq!(folder_from(&cwd), Folder::Project(cwd.clone()));
+    std::fs::remove_dir_all(&cwd).unwrap();
+}
+
+/// What an agent does in Claude Desktop without any folder: run inline sources, and save what a step reads.
+#[test]
+fn every_kind_of_tool_works_without_a_project() {
+    let Some(engines) = engines() else { return };
+    let dir = temporary_project().unwrap();
+    let server = Server::in_temporary(engines.clone(), dir.clone());
+    let c = Call(&server);
+    let info = c.ok("project_info", json!({}));
+    assert!(info["temporary"].as_str().unwrap().contains("deleted when the server stops"), "{info}");
+    assert_eq!(info["files"], json!([]), "{info}");
+    // An XSLT with an include, a script with a value mapping, and the imported iFlow.
+    let saved = c.ok("save_file", json!({ "path": "mappings/common.xsl", "content": "<xsl:stylesheet version='2.0' \
+        xmlns:xsl='http://www.w3.org/1999/XSL/Transform'><xsl:template name='t'><b>S4</b></xsl:template></xsl:stylesheet>" }));
+    assert!(saved["temporary"].is_string(), "{saved}");
+    let x = c.ok("run_xslt", json!({ "body": "<a/>", "mapping": "<xsl:stylesheet version='2.0' \
+        xmlns:xsl='http://www.w3.org/1999/XSL/Transform'><xsl:include href='mappings/common.xsl'/>\
+        <xsl:template match='/'><xsl:call-template name='t'/></xsl:template></xsl:stylesheet>" }));
+    assert!(x["output"]["body"].as_str().is_some_and(|b| b.contains("<b>S4</b>")), "{x}");
+    assert!(x.get("temporary").is_none(), "only where files matter: {x}");
+    c.ok("save_file", json!({ "path": "platform/value-mappings.json", "content": "[{\"sourceAgency\":\"S\",\
+        \"sourceIdentifier\":\"P\",\"sourceValue\":\"1\",\"targetAgency\":\"T\",\"targetIdentifier\":\"W\",\"targetValue\":\"A\"}]" }));
+    let g = c.ok("run_groovy", json!({ "messageFrom": x["runId"], "script": "import com.sap.it.api.ITApiFactory\n\
+        import com.sap.it.api.mapping.ValueMappingApi\n\
+        def processData(m) { m.setBody(ITApiFactory.getApi(ValueMappingApi.class, null).getMappedValue('S', 'P', '1', 'T', 'W')); m }" }));
+    assert_eq!(g["output"]["body"], "A", "{g}");
+    engines.shutdown();
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// A workspace without an open project: inline sources run too; only a project's files need one.
+#[test]
+fn inline_sources_run_in_a_workspace_without_an_open_project() {
+    let Some(engines) = engines() else { return };
+    let dir = temporary_project().unwrap();
+    let server = Server::in_workspace(engines.clone(), dir.clone());
+    let c = Call(&server);
+    assert_eq!(c.ok("run_groovy", json!({ "body": "a", "script": "def processData(m) { m.setBody('ok'); m }" }))["output"]["body"], "ok");
+    let x = c.ok("run_xslt", json!({ "body": "<a/>", "mapping": "<xsl:stylesheet version='2.0' \
+        xmlns:xsl='http://www.w3.org/1999/XSL/Transform'><xsl:template match='/'><b/></xsl:template></xsl:stylesheet>" }));
+    assert_eq!(x["ok"], true, "{x}");
+    let d = c.ok("derive_xsd", json!({ "samplesFrom": x["runId"] }));
+    assert_eq!(c.ok("validate_xsd", json!({ "messageFrom": x["runId"], "schema": d["schema"] }))["valid"], true, "{d}");
+    assert_eq!(c.ok("evaluate_xpath", json!({ "body": "<a>1</a>", "expression": "/a" }))["count"], 1);
+    let f = c.ok("run_flow_step", json!({ "body": "<a>1</a>", "step": { "type": "filter", "config": { "expression": "/a/text()" } } }));
+    assert_eq!(f["ok"], true, "{f}");
+    assert!(c.err("save_file", json!({ "path": "a.xml", "content": "x" })).contains("open_project opens"));
+    engines.shutdown();
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
 /// open_project opens folders directly inside the workspace only; checked before any engine runs.
 #[test]
 fn open_project_stays_inside_the_workspace() {

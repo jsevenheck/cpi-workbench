@@ -3,6 +3,8 @@
 // which on Windows is a GUI-subsystem executable.
 //   node scripts/mcp-smoke.mjs <cpi-workbench binary> <project folder>
 import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
 
@@ -13,13 +15,17 @@ if (!binArg || !projectArg) {
 }
 const [bin, project] = [path.resolve(binArg), path.resolve(projectArg)];
 
-const child = spawn(bin, ['mcp', '--project', project], { stdio: ['pipe', 'pipe', 'inherit'], windowsHide: true });
 const waiting = new Map();
-readline.createInterface({ input: child.stdout }).on('line', (line) => {
-  const msg = JSON.parse(line);
-  waiting.get(msg.id)?.(msg);
-  waiting.delete(msg.id);
-});
+function start(args, options = {}) {
+  const c = spawn(bin, ['mcp', ...args], { stdio: ['pipe', 'pipe', 'inherit'], windowsHide: true, ...options });
+  readline.createInterface({ input: c.stdout }).on('line', (line) => {
+    const msg = JSON.parse(line);
+    waiting.get(msg.id)?.(msg);
+    waiting.delete(msg.id);
+  });
+  return c;
+}
+let child = start(['--project', project]);
 const timer = setTimeout(() => fail('no answer within 120 s'), 120_000);
 
 let nextId = 1;
@@ -110,7 +116,24 @@ const row = (table, name) => gunzip.output?.[table]?.find((r) => r.name === name
 check(gunzip.output?.body === payload && row('headers', 'Keep') === 'yes' && row('headers', 'Encoding') === 'gzip'
   && row('properties', 'Processed') === 'yes', 'Decoder receives the bytes, headers and properties via messageFrom', gunzip);
 
-clearTimeout(timer);
-child.stdin.end();
-const code = await new Promise((resolve) => child.on('exit', resolve));
+async function stop() {
+  const exited = new Promise((resolve) => child.on('exit', resolve));
+  child.stdin.end();
+  return exited;
+}
+const code = await stop();
 check(code === 0, 'exits when stdin closes', code);
+
+// As Claude Desktop starts it without a folder: no project argument, and a working directory that is no project.
+const { CLAUDE_PROJECT_DIR: _, ...env } = process.env;
+const elsewhere = fs.mkdtempSync(path.join(os.tmpdir(), 'mcp-smoke-'));
+child = start([], { cwd: elsewhere, env });
+const none = await tool('project_info', {});
+check(typeof none.temporary === 'string' && fs.existsSync(none.project), 'no folder: a temporary project', none);
+await tool('save_file', { path: 'mappings/x.xsl', content: '<x/>' });
+const inline = await tool('run_groovy', { body: 'abc', script: 'def processData(m) { m.setBody(m.getBody(String).reverse()); m }' });
+check(inline.output?.body === 'cba', 'no folder: run_groovy', inline);
+check(await stop() === 0 && !fs.existsSync(none.project) && fs.readdirSync(elsewhere).length === 0,
+  'the temporary project is deleted at the end', none.project);
+fs.rmdirSync(elsewhere);
+clearTimeout(timer);

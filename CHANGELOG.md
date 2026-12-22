@@ -6,6 +6,8 @@ of its version.
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-22
+
 ### Added
 
 - **A draft XSD from sample XML.** *Derive from XML…* in the XSD tab derives a schema from the XML document and, in
@@ -15,9 +17,8 @@ of its version.
   schema; the draft is checked against every sample. A heuristic of CPI Workbench's own, not CPI behaviour. MCP:
   `derive_xsd` (samples, runIds or project paths).
 - **Where used: XPath variables.** *Headers and properties* also lists the names an XPath reads as `$name`: a
-  Content Modifier's XPath rows, Filter and XML Router conditions. Camel reads
-  `$name` as the header, else the exchange property, so such a read is listed as a property only when the iFlow sets
-  just a property of that name. Read as text, without names the XPath binds itself (`for`, `let`).
+  Content Modifier's XPath rows, Filter and XML Router conditions. Camel reads `$name` as the header, else
+  the exchange property, so such a read is listed as a property only when the iFlow sets just a property of that name. Read as text, without names the XPath binds itself (`for`, `let`).
 
 ### Changed
 
@@ -665,7 +666,8 @@ First public release.
   supported.
 - The installers and engine jars include the licence texts and notices of the bundled components.
 
-[Unreleased]: https://github.com/jsevenheck/cpi-workbench/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/jsevenheck/cpi-workbench/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/jsevenheck/cpi-workbench/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/jsevenheck/cpi-workbench/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/jsevenheck/cpi-workbench/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/jsevenheck/cpi-workbench/compare/v0.6.0...v0.7.0

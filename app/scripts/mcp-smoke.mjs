@@ -135,5 +135,15 @@ const inline = await tool('run_groovy', { body: 'abc', script: 'def processData(
 check(inline.output?.body === 'cba', 'no folder: run_groovy', inline);
 check(await stop() === 0 && !fs.existsSync(none.project) && fs.readdirSync(elsewhere).length === 0,
   'the temporary project is deleted at the end', none.project);
+
+// Some clients kill the server (Codex): the next start deletes what it left.
+child = start([], { cwd: elsewhere, env });
+const killed = (await tool('project_info', {})).project;
+await new Promise((resolve) => { child.on('exit', resolve); child.kill('SIGKILL'); });
+await new Promise((resolve) => setTimeout(resolve, 1000)); // its engines stop
+child = start([], { cwd: elsewhere, env });
+await tool('project_info', {});
+check(!fs.existsSync(killed), "a killed server's temporary project is deleted at the next start", killed);
+await stop();
 fs.rmdirSync(elsewhere);
 clearTimeout(timer);

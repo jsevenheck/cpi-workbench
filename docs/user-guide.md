@@ -377,7 +377,8 @@ The optional CPI Helper receiver accepts browser traffic on loopback only; it ne
 
 ## Coding agents (MCP)
 
-`cpi-workbench mcp` gives an agent such as Claude Code or Claude Desktop the app's tabs (XSLT, Groovy, XSD,
+`cpi-workbench mcp` gives an agent (Claude Code, Claude Desktop, ChatGPT desktop / Codex, Hermes Agent, Google
+Antigravity / Gemini CLI and other MCP clients) the app's tabs (XSLT, Groovy, XSD,
 XPath, Flow Steps, Where used, Diagram) over the Model Context Protocol, plus reading and saving project files,
 importing an iFlow and a reference of the Script API, so it can write a step, try configurations on a sample
 message and follow a message through an iFlow on the simulator. It needs no project: without a folder it works in a

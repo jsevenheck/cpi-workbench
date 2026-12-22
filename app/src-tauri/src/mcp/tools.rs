@@ -249,7 +249,8 @@ CPI, per step type, and what is not." })),
              (functionFound: false when its script does not declare the function). iflow_diagram shows the order of the \
              steps. With several iFlows (a package), iflows lists each iFlow's steps by name and type, without \
              configuration, and the iFlows' files are left out: give iflow for one iFlow's steps and files. With a workspace, also its project folders \
-             (projects). Call this first.",
+             (projects). Call this first to work with files. Code written in the chat needs no project: give the run tools its \
+             source and a sample message inline, and pass a run's runId to the next step as messageFrom.",
             obj(vec![("iflow", json!({ "type": "string", "description": "Only this iFlow (its folder under iflows/, as listed in iflows or with each step): its steps with configuration and functionFound, and only its own files plus the script collection files its steps use (the project's other files come without iflow), and its sender adapters (senders). The steps are in the order the export lists them; iflow_diagram gives the flow order." }))]),
             &[], Effect::ReadOnly),
         tool("open_project", "Open or create a project in the workspace",

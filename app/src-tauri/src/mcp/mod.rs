@@ -137,9 +137,16 @@ pub struct Server {
 /// Entry point for `cpi-workbench mcp [--project <folder> | --workspace <folder>]`. Returns the process exit code.
 pub fn main(args: &[String], resource_dir: Option<PathBuf>, cache_dir: Option<PathBuf>) -> i32 {
     let parsed = parse_args(args).and_then(|f| {
-        let temporary = if f == Folder::Temporary { Some(temporary_project()?) } else { None };
+        let temporary = if f == Folder::Temporary {
+            let parent = std::env::temp_dir();
+            delete_abandoned(&parent);
+            Some(temporary_project(&parent)?)
+        } else {
+            None
+        };
         Ok((f, temporary))
     });
+    // The lock is held until the process ends, however it ends.
     let (folder, temporary) = match parsed {
         Ok(f) => f,
         Err(e) => {
@@ -153,7 +160,7 @@ pub fn main(args: &[String], resource_dir: Option<PathBuf>, cache_dir: Option<Pa
     let (what, dir) = match &folder {
         Folder::Project(d) => ("project", d),
         Folder::Workspace(d) => ("workspace", d),
-        Folder::Temporary => ("temporary project", temporary.as_ref().unwrap()),
+        Folder::Temporary => ("temporary project", &temporary.as_ref().unwrap().0),
     };
     eprintln!("cpi-workbench mcp: {what} {}; runtimes {:?}", dir.display(), engines.available());
     let idle = engines.clone();
@@ -164,15 +171,17 @@ pub fn main(args: &[String], resource_dir: Option<PathBuf>, cache_dir: Option<Pa
     let server = Arc::new(match folder {
         Folder::Project(dir) => Server::new(engines.clone(), Some(dir)),
         Folder::Workspace(dir) => Server::in_workspace(engines.clone(), dir),
-        Folder::Temporary => Server::in_temporary(engines.clone(), temporary.clone().unwrap()),
+        Folder::Temporary => Server::in_temporary(engines.clone(), temporary.as_ref().unwrap().0.clone()),
     });
     // Requests still running when stdin closes are dropped: the client no longer reads their answers.
     drop(serve(server, std::io::stdin().lock(), Arc::new(Mutex::new(std::io::stdout()))));
     engines.shutdown();
-    if let Some(dir) = temporary {
-        if let Err(e) = std::fs::remove_dir_all(&dir) {
-            eprintln!("cpi-workbench mcp: temporary project {} not deleted: {e}", dir.display());
+    if let Some((dir, lock)) = temporary {
+        match std::fs::remove_dir_all(&dir) {
+            Ok(()) => { let _ = std::fs::remove_file(dir.with_extension("lock")); }
+            Err(e) => eprintln!("cpi-workbench mcp: temporary project {} not deleted: {e}", dir.display()),
         }
+        drop(lock);
     }
     0
 }
@@ -220,16 +229,38 @@ fn folder_from(cwd: &Path) -> Folder {
     }
 }
 
-/// A new, empty folder in the temp folder, readable by this user only.
-fn temporary_project() -> Result<PathBuf, String> {
+const TEMPORARY_PREFIX: &str = "cpi-workbench-mcp-";
+
+/// Deletes the temporary projects of servers that were killed (Codex ends its servers so): their lock is free.
+fn delete_abandoned(parent: &Path) {
+    for entry in std::fs::read_dir(parent).into_iter().flatten().flatten() {
+        let lock = entry.path();
+        if !entry.file_name().to_string_lossy().starts_with(TEMPORARY_PREFIX) || lock.extension().is_none_or(|e| e != "lock")
+            || !entry.file_type().is_ok_and(|t| t.is_file()) {
+            continue;
+        }
+        let Ok(file) = std::fs::File::open(&lock) else { continue };
+        if file.try_lock().is_err() { continue; }
+        let dir = lock.with_extension("");
+        if std::fs::remove_dir_all(&dir).is_ok() || !dir.exists() {
+            let _ = std::fs::remove_file(&lock);
+        }
+    }
+}
+
+/// A new, empty folder in the temp folder, readable by this user only, and the lock beside it that says it is in use.
+fn temporary_project(parent: &Path) -> Result<(PathBuf, std::fs::File), String> {
     let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos());
-    let dir = std::env::temp_dir().join(format!("cpi-workbench-mcp-{}-{nanos}", std::process::id()));
+    let dir = parent.join(format!("{TEMPORARY_PREFIX}{}-{nanos}", std::process::id()));
+    // Locked before the folder exists, so that another server starting now cannot take it for abandoned.
+    let lock = std::fs::File::create_new(dir.with_extension("lock")).map_err(|e| format!("temporary project {}: {e}", dir.display()))?;
+    let _ = lock.lock(); // On a file system without locks try_lock fails too: nothing is taken for abandoned.
     #[cfg_attr(not(unix), allow(unused_mut))]
     let mut builder = std::fs::DirBuilder::new();
     #[cfg(unix)]
     std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
     builder.create(&dir).map_err(|e| format!("temporary project {}: {e}", dir.display()))?;
-    existing_folder(&dir, "temporary project")
+    Ok((existing_folder(&dir, "temporary project")?, lock))
 }
 
 /// The folder's canonical path, without Windows' `\\?\` prefix, which Java refuses.

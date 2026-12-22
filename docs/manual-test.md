@@ -180,7 +180,7 @@ Use a copy of `examples/demo-project`. Setup details: [MCP server](mcp.md).
 | 5.19 | *"Which functions do the iFlow's scripts have, and does every script step call one that exists?"* | `read_file` on each script lists its `functions`; `project_info` marks a step with `functionFound: false` if its function is missing. Nothing runs. |
 | 5.20 | *"Run the steps of the route the Router takes for <a sample message>, in order."* | `run_flow_step` on the Router, then the route's steps with `run_flow_step`, `run_groovy` or `run_xslt`, each taking the previous result by `messageFrom`. |
 | 5.21 | *"Derive an XSD from inputs/order.xml and check the file against it."* | `derive_xsd`, then `validate_xsd`: valid. The agent calls the schema a draft; nothing is saved. |
-| 5.22 | Claude Desktop with `"args": ["mcp"]` alone, restarted: *"Write a Groovy script that sets the header OrderType from the body's type attribute and an XSLT that renames Order to SalesOrder, and check both with CPI Workbench."* | The agent runs both without asking for a project or folder and shows the sources in the chat. After quitting Claude Desktop, no `cpi-workbench-mcp-…` folder is left in `%TEMP%`. |
+| 5.22 | Claude Desktop with `"args": ["mcp"]` alone, restarted: *"Write a Groovy script that sets the header OrderType from the body's type attribute and an XSLT that renames Order to SalesOrder, and check both with CPI Workbench."* | The agent runs both without asking for a project or folder and shows the sources in the chat. After quitting Claude Desktop, no `cpi-workbench-mcp-…` folder is left in `%TEMP%`; if the client killed the server, the next start removes it. |
 
 `.mcp.json` for the `setup.exe` install (for the `.msi`: `C:\\Program Files\\CPI Workbench\\cpi-workbench.exe`):
 
@@ -221,8 +221,14 @@ $LASTEXITCODE   # expected: 0
 
 ## 6. Other MCP clients (optional)
 
-Codex and other clients without a project folder need `--project` or `--workspace`; the configurations are in
-[MCP server](mcp.md#setup). Restart the client, then repeat 5.4 and 5.5 (with a workspace, open a project first).
+The configurations for ChatGPT desktop / Codex, Hermes Agent and Antigravity / Gemini CLI are in [MCP server](mcp.md#setup).
+
+| # | Do | Expect |
+|---|---|---|
+| 6.1 | Hermes Agent on Windows with the entry from the page, then `hermes mcp test cpi-workbench` | Connected, 14 tools. |
+| 6.2 | In Hermes, the request of 5.22 | As in 5.22, although Hermes does not show the model the server's instructions. |
+| 6.3 | The same in the Hermes Desktop app with the local machine selected | As in 6.2; the Hermes CLI and the app share the entry. |
+| 6.4 | The request of 5.22 in Codex (or ChatGPT desktop) and in the Antigravity app | As in 5.22. In ChatGPT desktop, note whether a plain chat offers the tools or only Codex. |
 
 ## 7. Release
 

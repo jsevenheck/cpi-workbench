@@ -22,7 +22,10 @@ of its version.
 - **MCP without a project.** `cpi-workbench mcp` without a folder, as Claude Desktop starts it, works in a temporary
   project of its own: an agent checks the scripts, mappings, schemas and flow steps it writes in the chat at once, and
   can save what a step reads (an XSLT include, `platform/` data) or import an iFlow. The folder is deleted when the
-  server stops; `project_info`, `save_file` and `import_iflow` say `temporary`.
+  server stops, or at the next start if the client killed the server; `project_info`, `save_file` and `import_iflow` say `temporary`.
+- **MCP setup for more agents:** Hermes Agent (CLI, desktop app, on a Linux server), ChatGPT desktop / Codex and Google
+  Antigravity / Gemini CLI, next to Claude Code and Claude Desktop. `project_info`'s description now also says that code written in the chat needs no project, for clients
+  that do not show the model the server's instructions (Hermes Agent).
 
 ### Changed
 

@@ -388,6 +388,8 @@ Setup, tools, protocol revisions and privileges: [MCP server](mcp.md). Decisions
   data and an iFlow import need files. The working directory counts only when it is a CPI Workbench project, since
   Claude Desktop starts servers in a folder that is none. A workspace without an open project gets no temporary one:
   a save would silently miss the workspace.
+* **What an agent must know stands in the tools' descriptions**, not only in the server's `instructions`: Hermes Agent 1.0.8
+  reads only the capabilities from the handshake and never shows the model the text (its source, 2026-12-22).
 * **Results by reference:** opaque, bounded, process-local `runId` handles preserve bodies, headers
   and properties for chaining. Intermediate files were rejected because they persist and lose metadata.
 * **No sandbox or network server:** project file tools enforce paths; user code keeps the same

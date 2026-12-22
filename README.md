@@ -80,7 +80,8 @@ For Claude Code on Windows, add `.mcp.json` to the project:
 ```
 
 The app window need not be open. In Claude Desktop the same `"args": ["mcp"]` works without a project, for sources
-written in the chat (use the full path as `command`). To work with files, name a folder: `--project` for one project, or `--workspace` for a folder with one project per integration, which the agent opens and creates as needed.
+written in the chat (use the full path as `command`). ChatGPT desktop / Codex, Hermes Agent and Google Antigravity / Gemini CLI
+have [entries of their own](docs/mcp.md#setup). To work with files, name a folder: `--project` for one project, or `--workspace` for a folder with one project per integration, which the agent opens and creates as needed.
 Configurations, other platforms and server privileges: [MCP setup](docs/mcp.md#setup).
 
 ## Documentation and contributing

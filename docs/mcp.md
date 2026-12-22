@@ -8,8 +8,10 @@ same engines and the same calls as the desktop app, offline.
 ## Setup
 
 The installed app brings the server. Any MCP client that starts local (stdio) servers can use it,
-for example Claude Code (terminal or the Code tab of the Claude desktop app), Claude Desktop or
-Codex. The client starts `cpi-workbench mcp` itself, in the background: the app window does not
+for example [Claude Code](#claude-code) (terminal or the Code tab of the Claude desktop app),
+[Claude Desktop](#claude-desktop), [ChatGPT desktop and Codex](#chatgpt-desktop-and-codex), [Hermes Agent](#hermes-agent) and
+[Google Antigravity or Gemini CLI](#google-antigravity-and-gemini-cli). What was tried with which version is under
+[Protocol](#protocol). The client starts `cpi-workbench mcp` itself, in the background: the app window does not
 need to be open, and runs by the agent do not appear in it. The two share only the project's files.
 
 | OS | Executable (default install location) |
@@ -18,7 +20,14 @@ need to be open, and runs by the agent do not appear in it. The two share only t
 | Windows, `.msi` | `C:\Program Files\CPI Workbench\cpi-workbench.exe` |
 | macOS | `/Applications/CPI Workbench.app/Contents/MacOS/cpi-workbench` |
 
-**Claude Code:** a `.mcp.json` in the project folder (Windows, `setup.exe`):
+In the configurations below, replace `<user>` with your Windows user name (the folder under `C:\Users`) and the example
+folders with yours, then restart the client. With the `.msi`, the executable is `C:\Program Files\CPI Workbench\cpi-workbench.exe`.
+A folder you name must exist; a workspace may start empty. `"args": ["mcp"]` alone works without a project; `--project` or
+`--workspace` gives the agent files that stay ([Claude Desktop](#claude-desktop) explains the three; they work the same in every client).
+
+### Claude Code
+
+A `.mcp.json` in the project folder (Windows, `setup.exe`):
 
 ```json
 {
@@ -36,7 +45,9 @@ so the file can be committed with the project. On macOS, use the path from the t
 Code asks once before it starts the servers of a project's `.mcp.json`. Instead of the file, one
 command adds the server for you alone: `claude mcp add cpi-workbench -- <executable> mcp`.
 
-**Claude Desktop** (*Settings → Developer → Edit Config*, `claude_desktop_config.json`) works **without a project**:
+### Claude Desktop
+
+*Settings → Developer → Edit Config* (`claude_desktop_config.json`). It works **without a project**:
 
 ```json
 {
@@ -53,8 +64,8 @@ The agent then checks the scripts, mappings, schemas and flow steps it writes in
 iFlow like so …; check with CPI Workbench that the scripts run and the XSLT gives the right output."* The server
 works in a **temporary project** of its own, so every tool works, also those that need files (an XSLT include,
 `platform/` data for a script, an imported iFlow). The folder is in the system's temp folder and is deleted when the
-server stops (when the client ends it by force, it can stay behind). What should last, the agent gives you in the
-chat. `project_info` says `temporary` in this case.
+server stops; when the client ends the server by force, as Codex does, the next start without a folder deletes it.
+What should last, the agent gives you in the chat. `project_info` says `temporary` in this case.
 
 To work with files that stay, name a folder. For several integrations, give a **workspace**: a folder that holds one
 project folder per integration (`C:\work\cpi\Orders`, `C:\work\cpi\Billing`, …), with one entry for all of them:
@@ -77,7 +88,11 @@ The agent works in one project at a time and never outside the workspace (hidden
 listed nor opened); ask it, for example, *"Open the project Orders"* or *"Create a project Billing and import C:\Downloads\Billing.zip"*.
 For a single project, give `"--project", "C:\\work\\my-cpi-project"` instead of `--workspace` (not both).
 
-**Codex** (`~/.codex/config.toml`):
+### ChatGPT desktop and Codex
+
+The ChatGPT desktop app, the Codex CLI and the Codex IDE extension share `~/.codex/config.toml` (Windows:
+`%USERPROFILE%\.codex\config.toml`). In the desktop app the same entry can be made under *Settings → MCP servers → Add
+server* (STDIO):
 
 ```toml
 [mcp_servers.cpi-workbench]
@@ -85,9 +100,81 @@ command = 'C:\Users\<user>\AppData\Local\CPI Workbench\cpi-workbench.exe'
 args = ["mcp", "--workspace", 'C:\work\cpi']   # or "--project", 'C:\work\my-cpi-project'; ["mcp"] alone: no project
 ```
 
-In all of these, replace `<user>` with your Windows user name (the folder under `C:\Users`) and the folder with yours,
-then restart the client. With the `.msi`, the executable is `C:\Program Files\CPI Workbench\cpi-workbench.exe`.
-A folder you name must exist; a workspace may start empty.
+Keep the single quotes: in double quotes TOML reads `\U` as an escape. ChatGPT in the browser does not read this file
+and cannot start a local server. OpenAI's [MCP page](https://learn.chatgpt.com/docs/extend/mcp) does not say whether the
+desktop app's plain chat uses these servers or only Codex.
+
+### Hermes Agent
+
+The Hermes Desktop app, the CLI and the messaging gateway of one installation share the same configuration: `mcp_servers` in
+`config.yaml` (Windows: `%LOCALAPPDATA%\hermes\config.yaml`; macOS: `~/.hermes/config.yaml`):
+
+```yaml
+mcp_servers:
+  cpi-workbench:
+    command: '${LOCALAPPDATA}\CPI Workbench\cpi-workbench.exe'   # .msi and macOS: the path from the table
+    args: ["mcp"]   # with files: ["mcp", "--workspace", 'C:\work\cpi']
+    # trust: untrusted   # ask before every call
+```
+
+`/reload mcp` (Hermes 1.0 and later) or a new session loads it, and `hermes mcp test cpi-workbench` checks the connection. The
+tools are named `mcp__cpi_workbench__run_xslt` and so on.
+
+* Hermes runs an MCP server's tools **without asking** by default. The tools here can run any code
+  ([below](#what-the-server-can-access)); `trust: untrusted` makes Hermes ask before every call, also the reading ones.
+* The server starts **on the machine the agent runs on**, and CPI Workbench must be there. In Hermes Desktop that is the
+  machine selected for the chat: an entry for the local machine starts the installed app's server; an agent on a VPS or
+  another remote machine needs the entry, and CPI Workbench, on that machine ([below](#on-a-linux-server-vps)). It does not reach
+  the app on your computer, nor do files on your computer exist there. Hermes Cloud: not tried.
+* Hermes in WSL with the app on Windows is not tested; use Hermes' native Windows version.
+* Hermes does not show the model the server's `instructions`; the tools' own descriptions say what is needed.
+
+### Google Antigravity and Gemini CLI
+
+The Antigravity desktop app, IDE and CLI (`agy`) read `~/.gemini/config/mcp_config.json` (Windows: `.gemini\config` in your
+user folder). In the app, *Plugins → Installed → MCP Servers → Copy Config File Path* leads to it (its *Add MCP Server* dialog takes only
+remote servers); in the IDE, *… → MCP Servers → Manage MCP Servers → View raw config*:
+
+```json
+{
+  "mcpServers": {
+    "cpi-workbench": {
+      "command": "C:\\Users\\<user>\\AppData\\Local\\CPI Workbench\\cpi-workbench.exe",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+Or on the command line: `agy mcp add cpi-workbench <executable> mcp`. Antigravity asks before it runs a tool unless you allow it.
+
+**Gemini CLI**, which Google replaced with Antigravity for personal accounts in June 2026, takes the same entry in
+`~/.gemini/settings.json`. It starts MCP servers only in a folder you trust.
+
+### On a Linux server (VPS)
+
+For an agent that runs on a server, such as Hermes Agent on a VPS. The MCP server needs no display and opens no port. There is no
+Linux package, so build it there from the release's tag, with the [requirements](building.md#requirements) (JDK 21, Maven, Node, Rust and the
+WebKitGTK packages, which the executable links to; GraalVM is not needed):
+
+```sh
+git clone --branch v0.10.0 --depth 1 https://github.com/jsevenheck/cpi-workbench ~/cpi-workbench && cd ~/cpi-workbench
+mvn -f engine/pom.xml package -DskipTests
+npm --prefix app ci && npm --prefix app run build
+TAURI_CONFIG='{"bundle":{"externalBin":null,"resources":null}}' cargo build --manifest-path app/src-tauri/Cargo.toml
+```
+
+```yaml
+mcp_servers:
+  cpi-workbench:
+    command: /home/<user>/cpi-workbench/app/src-tauri/target/debug/cpi-workbench
+    args: ["mcp"]
+```
+
+Keep the checkout: this debug build runs its engine jars, with the `java` on the agent's `PATH`. Scripts run
+with the rights of the agent's user on that server, without a sandbox; a separate user or container limits what they reach.
+
+### Which folder the server uses
 
 The project folder is `--project`, else `CLAUDE_PROJECT_DIR`, else the server's working directory if it is a CPI
 Workbench project (it has `cpi-workbench.json` or a folder `iflows`, `mappings`, `schemas`, `scripts` or `platform`), else
@@ -247,6 +334,11 @@ lists what is verified against CPI.
 * Tested with the official TypeScript SDK 1.32.2 and Python SDK 2.3.0 clients (both negotiate
   2025-11-25) and, for 2026-07-28, with the repository's own tests (`app/src-tauri/src/mcp/tests.rs`,
   `app/scripts/mcp-smoke.mjs`, which CI runs on the release build on Windows and macOS).
+* Clients tried on 2026-12-22 with a debug build on Linux, without a model: Hermes Agent 1.0.8 (its own MCP client ran XSLT,
+  Groovy 1.x and 2.x, `derive_xsd` and the file tools in a temporary project, which was gone afterwards), Codex CLI 0.179.0
+  (14 tools, one call), Claude Code 2.1.356 and Gemini CLI 0.74.1 (connected). Antigravity CLI 1.6.2 accepted the entry; its
+  connection was not tried, since it needs a Google account. Not tried: these clients on Windows and macOS, and the
+  ChatGPT, Hermes and Antigravity desktop apps. The Linux server recipe was built from a fresh clone and driven by Hermes' client without a display.
 
 The code is in `app/src-tauri/src/mcp/`. `flow.rs` repeats the Flow Steps tab's calls
 (`app/src/lib/flowcalls.ts`); the fixtures in `testdata/flow-parity` hold the calls both must make for a

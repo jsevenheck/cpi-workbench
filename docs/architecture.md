@@ -79,7 +79,7 @@ submissions and interrupts waits for the direct child, not arbitrary processes s
 The shell's executable also runs headless as an MCP server (`cpi-workbench mcp`, [MCP server](mcp.md)):
 it starts the same engines through the same supervisor (`engine.rs`), sends the open project with each call
 (`project.request`, so `open_project` in a `--workspace` switches without restarting an engine), and maps each
-tool to engine calls. Without a folder that project is a temporary one, created at the start and deleted at the end. Its flow-step tool repeats the UI's calls to the engines, step by step (`mcp/flow.rs`);
+tool to engine calls. Without a folder that project is a temporary one, created at the start and deleted at the end; a lock file beside it tells the next start whether a killed server left it. Its flow-step tool repeats the UI's calls to the engines, step by step (`mcp/flow.rs`);
 `mcp/whereused.rs`, `mcp/functions.rs` and `mcp/iflowmodel.rs` repeat what the Where used tab, the Groovy tab's
 function list and the Diagram tab compute in TypeScript. Fixtures under `testdata/*-parity` keep each pair in step.
 The app leads: the tools add no function of their own.

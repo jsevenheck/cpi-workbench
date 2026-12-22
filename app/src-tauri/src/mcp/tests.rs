@@ -244,6 +244,8 @@ fn tool_definitions_follow_the_spec() {
     let names: Vec<&str> = tools.iter().map(|t| t["name"].as_str().unwrap()).collect();
     assert_eq!(names, ["project_info", "open_project", "read_file", "run_xslt", "run_groovy", "validate_xsd", "derive_xsd", "evaluate_xpath", "run_flow_step",
         "save_file", "import_iflow", "iflow_where_used", "iflow_diagram", "reference"]);
+    // Hermes Agent does not show the model the server's instructions: the first tool must say that no project is needed.
+    assert!(tools[0]["description"].as_str().unwrap().contains("needs no project"));
     // Only tools that cannot run code are read-only: XSLT's java: calls and Groovy can (JavaExtensions).
     let read_only: Vec<&str> = tools.iter().filter(|t| t["annotations"]["readOnlyHint"] == true)
         .map(|t| t["name"].as_str().unwrap()).collect();
@@ -829,21 +831,32 @@ fn the_server_takes_a_project_or_a_workspace() {
 /// Without a folder: the working directory only when it is a project, else a temporary one of the server's own.
 #[test]
 fn without_a_folder_the_project_is_temporary() {
-    let cwd = temporary_project().unwrap();
-    assert_ne!(cwd, temporary_project().inspect(|d| std::fs::remove_dir(d).unwrap()).unwrap(), "each session its own");
+    let parent = std::env::temp_dir().join(format!("cpiwb-mcp-tmp-{}", std::process::id()));
+    std::fs::create_dir(&parent).unwrap();
+    let (cwd, _lock) = temporary_project(&parent).unwrap();
     std::fs::write(cwd.join("notes.txt"), "x").unwrap();
     assert_eq!(folder_from(&cwd), Folder::Temporary);
     assert_eq!(folder_from(&cwd.join("gone")), Folder::Temporary);
     std::fs::create_dir(cwd.join("mappings")).unwrap();
     assert_eq!(folder_from(&cwd), Folder::Project(cwd.clone()));
-    std::fs::remove_dir_all(&cwd).unwrap();
+    // A killed server's folder goes at the next start; one in use, and one that is not known to be a server's, stay.
+    let (killed, lock) = temporary_project(&parent).unwrap();
+    assert_ne!(cwd, killed, "each session its own");
+    std::fs::write(killed.join("order.xml"), "<a/>").unwrap();
+    drop(lock);
+    let other = parent.join(format!("{TEMPORARY_PREFIX}other"));
+    std::fs::create_dir(&other).unwrap();
+    delete_abandoned(&parent);
+    assert!(!killed.exists() && !killed.with_extension("lock").exists());
+    assert!(cwd.join("notes.txt").is_file() && cwd.with_extension("lock").is_file() && other.is_dir());
+    std::fs::remove_dir_all(&parent).unwrap();
 }
 
 /// What an agent does in Claude Desktop without any folder: run inline sources, and save what a step reads.
 #[test]
 fn every_kind_of_tool_works_without_a_project() {
     let Some(engines) = engines() else { return };
-    let dir = temporary_project().unwrap();
+    let (dir, _lock) = temporary_project(&std::env::temp_dir()).unwrap();
     let server = Server::in_temporary(engines.clone(), dir.clone());
     let c = Call(&server);
     let info = c.ok("project_info", json!({}));
@@ -866,13 +879,14 @@ fn every_kind_of_tool_works_without_a_project() {
     assert_eq!(g["output"]["body"], "A", "{g}");
     engines.shutdown();
     std::fs::remove_dir_all(&dir).unwrap();
+    std::fs::remove_file(dir.with_extension("lock")).unwrap();
 }
 
 /// A workspace without an open project: inline sources run too; only a project's files need one.
 #[test]
 fn inline_sources_run_in_a_workspace_without_an_open_project() {
     let Some(engines) = engines() else { return };
-    let dir = temporary_project().unwrap();
+    let (dir, _lock) = temporary_project(&std::env::temp_dir()).unwrap();
     let server = Server::in_workspace(engines.clone(), dir.clone());
     let c = Call(&server);
     assert_eq!(c.ok("run_groovy", json!({ "body": "a", "script": "def processData(m) { m.setBody('ok'); m }" }))["output"]["body"], "ok");
@@ -887,6 +901,7 @@ fn inline_sources_run_in_a_workspace_without_an_open_project() {
     assert!(c.err("save_file", json!({ "path": "a.xml", "content": "x" })).contains("open_project opens"));
     engines.shutdown();
     std::fs::remove_dir_all(&dir).unwrap();
+    std::fs::remove_file(dir.with_extension("lock")).unwrap();
 }
 
 /// open_project opens folders directly inside the workspace only; checked before any engine runs.

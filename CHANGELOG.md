@@ -14,9 +14,8 @@ of its version.
   becomes a sequence unless the samples disagree (then a repeating choice, with a warning), and one namespace per
   schema; the draft is checked against every sample. A heuristic of CPI Workbench's own, not CPI behaviour. MCP:
   `derive_xsd` (samples, runIds or project paths).
-
 - **Where used: XPath variables.** *Headers and properties* also lists the names an XPath reads as `$name`: a
-  Content Modifier's XPath rows, Filter, XML Router conditions, Splitter, Gather and Message Digest. Camel reads
+  Content Modifier's XPath rows, Filter and XML Router conditions. Camel reads
   `$name` as the header, else the exchange property, so such a read is listed as a property only when the iFlow sets
   just a property of that name. Read as text, without names the XPath binds itself (`for`, `let`).
 

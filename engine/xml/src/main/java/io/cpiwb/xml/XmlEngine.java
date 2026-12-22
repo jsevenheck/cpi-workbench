@@ -118,46 +118,44 @@ public final class XmlEngine implements RpcHandler {
         }
     }
 
+    private static final int MAX_SAMPLES = 500;
+
     /**
      * {@code {"samples": ["<a/>", …], "paths": ["inputs/order.xml", "inputs/orders", …]}}: bodies and project
-     * files; a folder gives its .xml files (not its subfolders).
+     * files; a folder gives its .xml files (not its subfolders). The same text twice is one sample.
      */
     private static Map<String, Object> inferXsd(Map<String, Object> params, ProjectFiles files) throws IOException {
-        List<String> samples = new ArrayList<>();
-        List<String> names = new ArrayList<>();
+        Map<String, String> samples = new LinkedHashMap<>(); // text -> where it came from
         List<Object> bodies = Json.arr(params, "samples");
         for (int i = 0; bodies != null && i < bodies.size(); i++) {
-            samples.add(String.valueOf(bodies.get(i)));
-            names.add(bodies.size() == 1 ? "The sample" : "Sample " + (i + 1));
+            samples.putIfAbsent(String.valueOf(bodies.get(i)), bodies.size() == 1 ? "The sample" : "Sample " + (i + 1));
         }
         List<Object> paths = Json.arr(params, "paths");
+        List<Path> found = new ArrayList<>();
         for (Object p : paths == null ? List.of() : paths) {
             Path f = files.resolve(String.valueOf(p));
-            List<Path> found = new ArrayList<>();
-            if (Files.isDirectory(f)) {
-                try (var list = Files.list(f)) {
-                    list.filter(x -> Files.isRegularFile(x) && x.getFileName().toString().toLowerCase().endsWith(".xml"))
-                            .sorted().forEach(found::add);
-                }
-                if (found.isEmpty()) {
-                    throw new IllegalArgumentException("No .xml file in " + p);
-                }
-            } else {
+            if (!Files.isDirectory(f)) {
                 found.add(f);
+                continue;
             }
-            for (Path x : found) {
-                String rel = files.root().relativize(x).toString().replace('\\', '/');
-                samples.add(Json.str(files.read(Json.o().with("path", rel)), "content", ""));
-                names.add(rel);
+            int before = found.size();
+            try (var list = Files.list(f)) {
+                list.filter(x -> Files.isRegularFile(x) && x.getFileName().toString().toLowerCase(java.util.Locale.ROOT).endsWith(".xml"))
+                        .sorted().forEach(found::add);
+            }
+            if (found.size() == before) {
+                throw new IllegalArgumentException("No .xml file in " + p);
             }
         }
-        if (samples.size() > MAX_SAMPLES) {
-            throw new IllegalArgumentException("Too many samples (" + samples.size() + "); at most " + MAX_SAMPLES + ".");
+        if (samples.size() + found.size() > MAX_SAMPLES) {
+            throw new IllegalArgumentException("Too many samples (" + (samples.size() + found.size()) + "); at most " + MAX_SAMPLES + ".");
         }
-        return new XsdInfer().run(samples, names);
+        for (Path x : found) {
+            String rel = files.root().relativize(x).toString().replace('\\', '/');
+            samples.putIfAbsent(Json.str(files.read(Json.o().with("path", rel)), "content", ""), rel);
+        }
+        return new XsdInfer().run(List.copyOf(samples.keySet()), List.copyOf(samples.values()));
     }
-
-    private static final int MAX_SAMPLES = 500;
 
     private synchronized XsltStep previewStep() {
         if (preview == null) {

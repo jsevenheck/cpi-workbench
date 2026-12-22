@@ -119,8 +119,11 @@ public final class IflowIndex {
             for (Object p : (List<Object>) iflow.get("parameters")) {
                 Object value = ((Map<String, Object>) p).get("value");
                 if (value != null) {
-                    byName.computeIfAbsent((String) ((Map<String, Object>) p).get("name"), k -> new TreeMap<>())
-                            .computeIfAbsent((String) value, k -> new ArrayList<>()).add(iflow.get("iflow"));
+                    List<Object> names = byName.computeIfAbsent((String) ((Map<String, Object>) p).get("name"), k -> new TreeMap<>())
+                            .computeIfAbsent((String) value, k -> new ArrayList<>());
+                    if (!names.contains(iflow.get("iflow"))) { // a folder with two models is one iFlow
+                        names.add(iflow.get("iflow"));
+                    }
                 }
             }
         }
@@ -194,8 +197,9 @@ public final class IflowIndex {
      * a row of type header or property reads), Camel Simple references in any setting (conditions, expressions,
      * adapter settings, a body), and literal names in its scripts' {@code getHeader}, {@code setHeader},
      * {@code getProperty}, {@code setProperty} and {@code getHeaders().get} calls (and their property forms). Scripts are read as text, not
-     * compiled (that could run code): a name built at run time is not found, and a call in a comment is. Names an
-     * XPath reads as {@code $name} are not listed. A name read and not set may come from the sender, an adapter, the
+     * compiled (that could run code): a name built at run time is not found, and a call in a comment is. An
+     * XPath's {@code $name} is a read too, where CPI is known to resolve it (F39): Content Modifier XPath rows, Filter
+     * and Router XML conditions. A name read and not set may come from the sender, an adapter, the
      * runtime or a calling iFlow ({@code notSet}). Scripts that could not be read go to {@code unread}.
      */
     @SuppressWarnings("unchecked")
@@ -269,21 +273,16 @@ public final class IflowIndex {
                                 id, id, stepName, "Content Modifier: body");
                     }
                 }
-            } else if (XPATH_SETTINGS.containsKey(step.get("type"))) {
+            } else if ("filter".equals(step.get("type"))) {
                 Map<String, Object> config = (Map<String, Object>) step.get("config");
-                String type = (String) step.get("type");
-                if ("router".equals(type)) {
-                    for (Object o : (List<Object>) config.getOrDefault("routes", List.of())) {
-                        Map<String, Object> route = (Map<String, Object>) o;
-                        if ("xml".equals(route.get("expressionType"))) {
-                            xpaths.add(new Object[] {String.valueOf(route.getOrDefault("condition", "")), id, stepName,
-                                    "Router: " + route.get("name") + " condition"});
-                        }
-                    }
-                } else if (!"splitter".equals(type) || "xpath".equals(config.getOrDefault("expressionType", "xpath"))) {
-                    for (String key : XPATH_SETTINGS.get(type)) {
-                        xpaths.add(new Object[] {String.valueOf(config.getOrDefault(key, "")), id, stepName,
-                                XPATH_LABELS.get(type) + ": " + key});
+                xpaths.add(new Object[] {String.valueOf(config.getOrDefault("expression", "")), id, stepName, "Filter"});
+            } else if ("router".equals(step.get("type"))) {
+                Map<String, Object> config = (Map<String, Object>) step.get("config");
+                for (Object o : (List<Object>) config.getOrDefault("routes", List.of())) {
+                    Map<String, Object> route = (Map<String, Object>) o;
+                    if ("xml".equals(route.get("expressionType"))) {
+                        xpaths.add(new Object[] {String.valueOf(route.getOrDefault("condition", "")), id, stepName,
+                                "Router: " + route.get("name") + " condition"});
                     }
                 }
             } else if ("groovy".equals(step.get("type")) && step.get("file") != null) {
@@ -318,37 +317,35 @@ public final class IflowIndex {
             for (String name : xpathVariables((String) x[0])) {
                 Json.Obj header = byName.get("header\u0000" + name.toLowerCase(Locale.ROOT));
                 Json.Obj property = byName.get("property\u0000" + name);
-                boolean headerSet = header != null && !((List<Object>) header.get("sets")).isEmpty();
-                boolean propertySet = property != null && !((List<Object>) property.get("sets")).isEmpty();
-                String kind = !headerSet && propertySet ? "property" : "header";
+                String kind = !isSet(header) && isSet(property) ? "property" : "header";
                 use(variable.apply(kind, name), "reads", x[1], x[1], x[2], x[3] + " ($" + name + ", header else property)");
             }
         }
         List<Object> out = new ArrayList<>();
         for (Json.Obj v : byName.values()) {
-            boolean set = ((List<Object>) v.get("sets")).stream()
-                    .anyMatch(p -> !"Content Modifier: Delete".equals(((Map<String, Object>) p).get("how")));
-            out.add(v.with("notSet", !set && !((List<Object>) v.get("reads")).isEmpty()));
+            out.add(v.with("notSet", !isSet(v) && !((List<Object>) v.get("reads")).isEmpty()));
         }
         return out;
     }
 
-    /** The XPath settings of each flow step type (the router's are its XML conditions), and how the tab names them. */
-    private static final Map<String, List<String>> XPATH_SETTINGS = Map.of("filter", List.of("expression"),
-            "router", List.of(), "splitter", List.of("expression"), "gather", List.of("sourceXPath", "targetXPath"),
-            "messageDigest", List.of("filter"));
-    private static final Map<String, String> XPATH_LABELS = Map.of("filter", "Filter", "splitter", "Splitter",
-            "gather", "Gather", "messageDigest", "Message Digest");
-    private static final Pattern XPATH_STRING = Pattern.compile("\"[^\"]*\"|'[^']*'");
+    /** Whether a step sets the variable; a Delete is listed but sets nothing. */
+    @SuppressWarnings("unchecked")
+    private static boolean isSet(Json.Obj variable) {
+        return variable != null && ((List<Object>) variable.get("sets")).stream()
+                .anyMatch(p -> !"Content Modifier: Delete".equals(((Map<String, Object>) p).get("how")));
+    }
+
+    /** A string literal or a comment. */
+    private static final Pattern XPATH_TEXT = Pattern.compile("\"[^\"]*\"|'[^']*'|\\(:.*?:\\)", Pattern.DOTALL);
     private static final Pattern XPATH_VAR = Pattern.compile("\\$([A-Za-z_][\\w.-]*+)(?!:)");
-    private static final Pattern XPATH_BOUND = Pattern.compile("\\b(?:for|let|some|every)\\s+\\$([A-Za-z_][\\w.-]*)|,\\s*\\$([A-Za-z_][\\w.-]*)\\s+(?:in|:=)");
+    private static final Pattern XPATH_BOUND = Pattern.compile("\\b(?:for|let|some|every)\\s+\\$([A-Za-z_][\\w.-]*)|,\\s*\\$([A-Za-z_][\\w.-]*+)(?:\\s+in\\b|\\s*:=)");
 
     /**
-     * The unprefixed variables an XPath reads, without those it binds itself (for, let, some, every) and without text in
-     * string literals. Read as text: a heuristic, as for the scripts.
+     * The unprefixed variables an XPath reads, without those it binds itself (for, let, some, every) and without string
+     * literals and comments. Read as text: a heuristic, as for the scripts.
      */
     static java.util.Set<String> xpathVariables(String xpath) {
-        String code = XPATH_STRING.matcher(xpath).replaceAll("''");
+        String code = XPATH_TEXT.matcher(xpath).replaceAll("''");
         java.util.Set<String> bound = new java.util.HashSet<>();
         Matcher b = XPATH_BOUND.matcher(code);
         while (b.find()) {

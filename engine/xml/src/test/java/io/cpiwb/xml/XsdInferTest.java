@@ -105,7 +105,7 @@ class XsdInferTest {
         Map<String, Object> r = infer("<a xmlns:xsi='http://www.w3.org/2001/XMLSchema-instance' xml:lang='de'><b xsi:nil='true'/></a>");
         String s = schema(r);
         assertTrue(s.contains("<xs:element name=\"b\" nillable=\"true\""), s);
-        assertTrue(s.contains("<xs:anyAttribute namespace=\"##other\" processContents=\"skip\"/>"), s);
+        assertTrue(s.contains("<xs:anyAttribute namespace=\"http://www.w3.org/XML/1998/namespace\" processContents=\"skip\"/>"), s);
         assertTrue(messages(r).contains("xml:lang"), messages(r));
     }
 
@@ -136,5 +136,80 @@ class XsdInferTest {
                 .with("paths", List.of("inputs/orders/notes.txt")));
         assertTrue(messages(bad).contains("inputs/orders/notes.txt is not well-formed XML"), messages(bad));
         assertThrows(IllegalArgumentException.class, () -> engine.call("xsd.infer", Json.o().with("paths", List.of("../x.xml"))));
+    }
+
+    /** A nil element has no content: it neither turns a number into a string nor makes the children optional. */
+    @Test
+    void nilSaysNothingAboutTheContent() {
+        String xsi = " xmlns:xsi='http://www.w3.org/2001/XMLSchema-instance'";
+        String s = schema(infer("<a><n>5</n><c><d>x</d></c></a>", "<a" + xsi + "><n xsi:nil='true'/><c xsi:nil='1'/></a>"));
+        assertTrue(s.contains("<xs:element name=\"n\" nillable=\"true\" type=\"xs:integer\"/>"), s);
+        assertTrue(s.contains("<xs:element name=\"d\" type=\"xs:string\"/>"), s);
+    }
+
+    @Test
+    void attributesInTheSchemasOwnNamespaceAreAccepted() {
+        schema(infer("<p:a xmlns:p='urn:x' xmlns:q='urn:q' p:id='1' q:id='2'/>"));
+        schema(infer("<a xmlns:q='urn:q' q:id='2'/>"));
+    }
+
+    @Test
+    void valuesXmlSchemaDoesNotTakeStayStrings() {
+        schema(infer("<a><d>0000-01-01</d><t>0000-01-01T00:00:00</t><u>2026-02-30</u><v>\u2003</v></a>"));
+        schema(infer("<a>\u2003<b/></a>"));
+    }
+
+    /** Schema locations in a sample are hints: nothing is loaded, or the draft's check would report the missing file. */
+    @Test
+    void schemaLocationsAreNotLoaded(@TempDir Path dir) throws Exception {
+        Path xsd = dir.resolve("other.xsd");
+        Files.writeString(xsd, "not a schema");
+        schema(infer("<a xmlns:xsi='http://www.w3.org/2001/XMLSchema-instance' xsi:noNamespaceSchemaLocation='" + xsd.toUri() + "'/>"));
+    }
+
+    /** Many wide rows of the same shape (a table export) stay fast. */
+    @Test
+    void manyWideRows() {
+        StringBuilder row = new StringBuilder("<r>");
+        for (int i = 0; i < 300; i++) {
+            row.append("<f").append(i).append("/>");
+        }
+        row.append("</r>");
+        String xml = "<t>" + row.toString().repeat(3000) + "</t>";
+        org.junit.jupiter.api.Assertions.assertTimeout(java.time.Duration.ofSeconds(10), () -> schema(infer(xml)));
+    }
+
+    /** The open document is often also in the chosen folder: one sample, not two. */
+    @Test
+    void theSameSampleTwiceIsOne(@TempDir Path dir) throws Exception {
+        Files.writeString(dir.resolve("1.xml"), "<a><b/></a>");
+        XmlEngine engine = new XmlEngine();
+        engine.call("project.open", Json.o().with("dir", dir.toString()));
+        Map<String, Object> r = (Map<String, Object>) engine.call("xsd.infer", Json.o()
+                .with("samples", List.of("<a><b/></a>")).with("paths", List.of("1.xml")));
+        assertEquals(1L, ((Number) r.get("samples")).longValue());
+        assertTrue(messages(r).contains("From one sample"), messages(r));
+    }
+
+    /** Whatever the shape, the draft accepts its samples. */
+    @Test
+    void randomSamplesAreAccepted() {
+        java.util.Random rnd = new java.util.Random(7);
+        for (int i = 0; i < 400; i++) {
+            schema(infer(random(rnd, "a", 0), random(rnd, "a", 0), random(rnd, "a", 0)));
+        }
+    }
+
+    private static String random(java.util.Random rnd, String name, int depth) {
+        String[] texts = {"", " ", "1", "007", "1.5", "true", "2026-01-01", "x", "2026-01-01T00:00:00Z"};
+        StringBuilder sb = new StringBuilder("<").append(name);
+        if (rnd.nextInt(3) == 0) {
+            sb.append(" k='").append(texts[rnd.nextInt(texts.length)]).append("'");
+        }
+        sb.append('>').append(texts[rnd.nextInt(texts.length)]);
+        for (int i = depth > 2 ? 0 : rnd.nextInt(4); i > 0; i--) {
+            sb.append(random(rnd, String.valueOf((char) ('a' + rnd.nextInt(3))), depth + 1));
+        }
+        return sb.append("</").append(name).append('>').toString();
     }
 }

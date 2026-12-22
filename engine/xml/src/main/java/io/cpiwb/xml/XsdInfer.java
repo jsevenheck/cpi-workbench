@@ -41,8 +41,8 @@ final class XsdInfer {
     private static final String XSI = XMLConstants.W3C_XML_SCHEMA_INSTANCE_NS_URI;
     private static final Pattern INTEGER = Pattern.compile("-?(0|[1-9][0-9]*)");
     private static final Pattern DECIMAL = Pattern.compile("-?(0|[1-9][0-9]*)\\.[0-9]+");
-    private static final Pattern DATE = Pattern.compile("[0-9]{4}-[0-9]{2}-[0-9]{2}");
-    private static final Pattern DATE_TIME = Pattern.compile("[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})?");
+    private static final Pattern DATE = Pattern.compile("(?!0000)[0-9]{4}-[0-9]{2}-[0-9]{2}"); // XSD 1.0 has no year 0
+    private static final Pattern DATE_TIME = Pattern.compile("(?!0000)[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})?");
 
     /** Request: {@code {"samples": ["<Order>…</Order>", …]}}; the names say where each sample came from. */
     Map<String, Object> run(List<String> samples, List<String> names) {
@@ -157,11 +157,14 @@ final class XsdInfer {
     private static final class ElementModel {
         final String name;
         int instances;
-        boolean nonBlankText, nillable, otherAttributes, unordered;
+        int withContent; // without the nil ones: their content says nothing
+        boolean nonBlankText, nillable, unordered;
+        final Set<String> attributeNamespaces = new java.util.TreeSet<>();
         final Type text = new Type();
         final Map<String, ElementModel> children = new LinkedHashMap<>();
         final Map<String, Occurs> occurs = new HashMap<>();
         final Set<String> before = new HashSet<>();
+        final Set<List<String>> orders = new HashSet<>(); // already in before: rows of a table repeat one order
         final Map<String, Type> attributes = new LinkedHashMap<>();
         final Map<String, Integer> attributeSeen = new HashMap<>();
 
@@ -237,6 +240,7 @@ final class XsdInfer {
 
     private static void visit(Element e, ElementModel m, Set<String> warned) {
         m.instances++;
+        boolean nil = false;
         NamedNodeMap attrs = e.getAttributes();
         for (int i = 0; i < attrs.getLength(); i++) {
             Attr a = (Attr) attrs.item(i);
@@ -247,13 +251,14 @@ final class XsdInfer {
             if (XSI.equals(ns)) {
                 if ("nil".equals(a.getLocalName())) {
                     m.nillable = true;
+                    nil = a.getValue().trim().equals("true") || a.getValue().trim().equals("1");
                 } else if ("type".equals(a.getLocalName())) {
                     warned.add("xsi:type on <" + e.getTagName() + "> is not reflected in the draft.");
                 }
                 continue;
             }
             if (ns != null) {
-                m.otherAttributes = true;
+                m.attributeNamespaces.add(ns);
                 warned.add("Attributes in a namespace (" + a.getName() + " on <" + e.getTagName()
                         + ">) are allowed but not declared: xs:anyAttribute.");
                 continue;
@@ -262,6 +267,10 @@ final class XsdInfer {
             m.attributeSeen.merge(a.getLocalName(), 1, Integer::sum);
         }
 
+        if (nil) {
+            return;
+        }
+        m.withContent++;
         StringBuilder text = new StringBuilder();
         for (Node c = e.getFirstChild(); c != null; c = c.getNextSibling()) {
             if (c.getNodeType() == Node.TEXT_NODE || c.getNodeType() == Node.CDATA_SECTION_NODE) {
@@ -269,7 +278,7 @@ final class XsdInfer {
             }
         }
         List<Element> kids = childElements(e);
-        if (!text.toString().isBlank()) {
+        if (!text.toString().trim().isEmpty()) {
             m.nonBlankText = true;
         }
         if (kids.isEmpty()) {
@@ -290,7 +299,8 @@ final class XsdInfer {
             counts.merge(name, 1, Integer::sum);
             visit(k, m.children.computeIfAbsent(name, ElementModel::new), warned);
         }
-        for (int i = 0; i < runs.size(); i++) {
+        boolean known = !m.orders.add(runs);
+        for (int i = 0; !known && i < runs.size(); i++) {
             for (int j = i + 1; j < runs.size(); j++) {
                 m.before.add(runs.get(i) + '\u0000' + runs.get(j));
             }
@@ -342,7 +352,7 @@ final class XsdInfer {
             out.append(" nillable=\"true\"");
         }
         boolean leaf = m.children.isEmpty();
-        if (leaf && m.attributes.isEmpty() && !m.otherAttributes) {
+        if (leaf && m.attributes.isEmpty() && m.attributeNamespaces.isEmpty()) {
             out.append(" type=\"").append(m.text.name()).append("\"/>\n");
             return;
         }
@@ -367,7 +377,7 @@ final class XsdInfer {
                 indent(out, depth + 2).append("<xs:sequence>\n");
                 for (String name : order) {
                     Occurs o = m.occurs.get(name);
-                    if (o.seenIn < m.instances) {
+                    if (o.seenIn < m.withContent) {
                         o.min = 0;
                     }
                     element(out, m.children.get(name), o, depth + 3, diags);
@@ -380,8 +390,9 @@ final class XsdInfer {
                     .append(a.getValue().name()).append('"')
                     .append(m.attributeSeen.get(a.getKey()) == m.instances ? " use=\"required\"" : "").append("/>\n");
         }
-        if (m.otherAttributes) {
-            indent(out, attrDepth).append("<xs:anyAttribute namespace=\"##other\" processContents=\"skip\"/>\n");
+        if (!m.attributeNamespaces.isEmpty()) {
+            indent(out, attrDepth).append("<xs:anyAttribute namespace=\"")
+                    .append(escape(String.join(" ", m.attributeNamespaces))).append("\" processContents=\"skip\"/>\n");
         }
         if (leaf) {
             indent(out, depth + 3).append("</xs:extension>\n");

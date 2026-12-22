@@ -1671,12 +1671,17 @@ export async function deriveSchema() {
     return;
   }
   if (!(await mayDiscard('xsd'))) return;
+  const project = app.project;
+  const before = xsd.schema;
   const seq = ++xsdSeq;
   xsd.running = true;
   app.error = '';
   try {
     const r = await call('xsd.infer', { samples: xsd.body.trim() ? [xsd.body] : [], paths }, app.profile);
-    if (seq !== xsdSeq) return;
+    const isCurrent = () => seq === xsdSeq && app.project === project;
+    if (!isCurrent()) return;
+    // The schema was edited, or another one opened, while the draft was under way.
+    if (r.schema && xsd.schema !== before && !(await mayDiscard('xsd') && isCurrent())) return;
     if (r.schema) {
       setEditorDocument('xsd', null, r.schema, '');
       xsd.casePath = null;

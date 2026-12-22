@@ -316,7 +316,7 @@ CPI, per step type, and what is not." })),
             "The Where used tab for the iFlows under iflows/ (read-only, nothing connects to a tenant). Without query or \
              kind: an overview of the addresses, credentials, queues, key aliases and files they use, with the number of \
              places and what {{parameters}} resolve to, each iFlow's externalized parameters, its headers and properties \
-             (variables: where Content Modifier rows, ${header.x} / ${property.x} references and its scripts' literal \
+             (variables: where Content Modifier rows, ${header.x} / ${property.x} references, $name in the XPath of a Content Modifier row, Filter or Router (the header, else the property) and its scripts' literal \
              getHeader / setHeader / getProperty / setProperty calls set or read each name; notSet: read, but no step of \
              the iFlow sets it, so it comes from outside it; scripts are read as text, so names built at run time are \
              missing) and the links between iFlows (links: each ProcessDirect address and JMS queue, parameters resolved, \
@@ -769,10 +769,6 @@ pub fn mark_functions(server: &Server, steps: &mut Value) {
 /// `iflow.search`'s hits, each with its `{{parameters}}` resolved and a Content Modifier table's matching rows,
 /// plus the parameters whose name or value contains the query; with `parameters` only the parameters. All from
 /// `iflow.index` and `iflow.search` (IflowIndex.java), viewed as the tab does (whereused.rs).
-fn list_of(v: &Value) -> std::slice::Iter<'_, Value> {
-    v.as_array().map_or([].iter(), |a| a.iter())
-}
-
 fn where_used(server: &Server, args: &Args) -> Result<Value, String> {
     require_project(server)?;
     let rt = file_runtime(server)?;
@@ -792,9 +788,9 @@ fn where_used(server: &Server, args: &Args) -> Result<Value, String> {
         .map(|i| json!({ "iflow": i["iflow"], "name": i["name"], "variables": i["variables"], "scriptsUnread": i["scriptsUnread"] })).collect() };
     // Each differing name's values once (not per parameter), for the names the shown parameters have.
     let parameter_values = |index: &[Value]| -> Vec<Value> {
-        let names: std::collections::HashSet<&str> = index.iter().flat_map(|i| list_of(&i["parameters"]))
+        let names: std::collections::HashSet<&str> = index.iter().flat_map(|i| whereused::list(&i["parameters"]))
             .filter(|p| p["differs"] == true).filter_map(|p| p["name"].as_str()).collect();
-        list_of(&all["parameterValues"]).filter(|g| g["name"].as_str().is_some_and(|n| names.contains(n))).cloned().collect()
+        whereused::list(&all["parameterValues"]).iter().filter(|g| g["name"].as_str().is_some_and(|n| names.contains(n))).cloned().collect()
     };
     if only_parameters {
         return Ok(json!({ "iflows": parameters(&index), "parameterValues": parameter_values(&index) }));

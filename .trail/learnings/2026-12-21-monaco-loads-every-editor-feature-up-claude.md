@@ -3,7 +3,7 @@ title: "Monaco loads every editor feature up front; dependency updates take the 
 author: Claude
 date: 2026-12-21
 branch: claude/admiring-bell-ux7bwr
-cost: { minutes: 14, tokens: 149526 }
+cost: { minutes: 52, tokens: 2376374 }
 id: l-7100c1cf
 scope: repo
 status: active
@@ -27,9 +27,17 @@ touches:
 - 2026-12-21 (0.10.0): Monaco 0.58.0, Svelte 5.60.2, Tauri 2.13.0 (crate, CLI, API), tauri-build 2.8.0, the dialog plugin 2.9.0. Monaco 0.58's workers.js adds one contribution: `editor/contrib/structuralDiff/common/structuralDiff.contribution`, now imported in monaco.ts.
 - TypeScript stays on 6: svelte-check accepts TypeScript 7 (`^7.1.0`) from 4.8.x, released 2026-12-15, younger than two weeks on 2026-12-21. Take TS 7 together with svelte-check 4.8 once both pass the rule.
 - The DOMPurify alias in vite.config.ts still matches Monaco 0.58's import (`./dompurify/dompurify.js`, now DOMPurify 3.4.17 inside Monaco); the bundle carries 3.5.0.
+- The owner, 2026-11-24: the start screen offers Import iFlow next to Open folder. Pick the zip, then a save dialog names the new project folder; the engine creates it (createDirectory, so an existing folder is refused, never initialized). A failed import leaves the new project open with the error and deletes nothing. The MCP import still needs an open project.
+- The owner, 2026-11-24: an empty Where used search shows the overview of addresses, credentials, queues, keys and files, then the parameters; no Search/Parameters switch.
+- `$name` counts as a read of the header, else the property, only in those three places: the evidence (F39 and the fidelity row "XPath variables") covers nothing else. Listed under the kind the iFlow sets; a Content Modifier's Delete is not a set.
 
 ## Tried and ruled out
 - `cargo update -p tauri --precise 2.13.0` alone: tauri-plugin-dialog 2.8.4 pins tauri-utils ~2.10, so the tauri family has to move together.
+- A folder picker with "New folder" for the import: picking an existing folder such as Downloads by mistake would import there.
+- Listing every setting of every iFlow by default: thousands of rows for a package.
+- Listing it for Splitter, Gather and Message Digest too (first version on this branch): no source shows CPI resolves it there, the simulator does not either, and the import cannot read the digest's filter at all (F62).
+
+In the code: IflowIndex.variables, xpathVariables
 
 ## Watch out
 - Tauri 2.13 moves the Linux build from gtk-rs 0.18 to 0.19 / 0.22; the GTK/WebKit dev packages that built 0.18 build it too.
@@ -37,3 +45,6 @@ touches:
 - When updating Monaco, compute what workers.js reaches transitively beyond the app's imports (a direct-import diff misses `features/*/register.js` wrappers).
 
 In the code: app/src/lib/monaco.ts, app/vite.config.ts, app/package.json, app/src-tauri/Cargo.lock
+- These stood in the learning on Monaco 0.57, which was replaced on 2026-12-21 for its dependency part only. Before replacing a learning, check it for decisions on other subjects.
+
+In the code: ProjectFiles.open (`create`), pickNewFolder in engine.ts, importIntoNewProject in store.svelte.ts, WhereUsedView.svelte

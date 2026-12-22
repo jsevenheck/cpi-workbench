@@ -80,7 +80,8 @@ class IflowIndexTest {
                 Json.o().with("iflow", "A").with("parameters", List.of(param.apply("Host", "a.example.com"), param.apply("Port", "22"))),
                 Json.o().with("iflow", "B").with("parameters", List.of(param.apply("Host", "b.example.com"), param.apply("Port", "22"))),
                 Json.o().with("iflow", "D").with("parameters", List.of(param.apply("Host", "b.example.com"))),
-                Json.o().with("iflow", "C").with("parameters", List.of(param.apply("Host", null))));
+                Json.o().with("iflow", "C").with("parameters", List.of(param.apply("Host", null))),
+                Json.o().with("iflow", "D").with("parameters", List.of(param.apply("Host", "b.example.com"))));
         List<Object> values = IflowIndex.differingValues(iflows);
         assertEquals(List.of(Map.of("name", "Host", "values", List.of(
                 Map.of("value", "a.example.com", "iflows", List.of("A")),

@@ -91,10 +91,38 @@ class IflowVariablesTest {
         assertNull(v.get("header:Not"), "text in a string literal");
     }
 
+    /** A Filter in the iFlow that sets the names: the kind it sets, and a Delete is no set. */
+    @Test
+    void anXpathVariableIsListedAsTheKindTheIflowSets(@org.junit.jupiter.api.io.TempDir Path tmp) throws Exception {
+        Path src = Path.of(IflowVariablesTest.class.getResource("/iflow-links").toURI());
+        try (var files = java.nio.file.Files.walk(src)) {
+            for (Path f : files.toList()) {
+                Path to = tmp.resolve(src.relativize(f).toString());
+                if (java.nio.file.Files.isDirectory(f)) java.nio.file.Files.createDirectories(to);
+                else java.nio.file.Files.copy(f, to);
+            }
+        }
+        Path model = tmp.resolve("iflows/Sender_Flow/src/main/resources/scenarioflows/integrationflow/Sender_Flow.iflw");
+        java.nio.file.Files.writeString(model, java.nio.file.Files.readString(model).replace("DeleteOnly", "Prop")
+                .replaceFirst("<bpmn2:callActivity id=\"CallActivity_1\"", java.util.regex.Matcher.quoteReplacement(
+                        "<bpmn2:callActivity id=\"CallActivity_9\" name=\"Pick\"><bpmn2:extensionElements>"
+                        + "<ifl:property><key>activityType</key><value>Filter</value></ifl:property>"
+                        + "<ifl:property><key>wrapContent</key><value>/a[$SourceId = $orderid or $Prop]</value></ifl:property>"
+                        + "</bpmn2:extensionElements></bpmn2:callActivity><bpmn2:callActivity id=\"CallActivity_1\"")));
+        Map<String, String> v = variables(iflow(IflowIndex.index(tmp), "Sender_Flow"));
+        assertEquals("Content Modifier: Create / Content Modifier: OrderId from expression, Filter ($SourceId, header else property)",
+                v.get("property:SourceId"));
+        assertEquals("Content Modifier: Create / Filter ($orderid, header else property)", v.get("header:OrderId"));
+        assertEquals("enrich.groovy: setProperty / Filter ($Prop, header else property)", v.get("property:Prop"));
+        assertEquals("Content Modifier: Delete / ", v.get("header:Prop"));
+    }
+
     @Test
     void xpathVariablesLeaveOutBoundNamesPrefixesAndStrings() {
         assertEquals(java.util.Set.of("Region", "max-qty"),
                 IflowIndex.xpathVariables("for $i in //Item, $j in $i/x return $i[$Region = '$s' and @q < $max-qty and $ns:y]"));
+        assertEquals(java.util.Set.of("margin", "x"), IflowIndex.xpathVariables("concat(1, $margin) or f(2, $x) (: $old :)"));
+        assertEquals(java.util.Set.of("c"), IflowIndex.xpathVariables("let $a:=1, $b:=2 return $a + $b + $c"));
         assertEquals(java.util.Set.of(), IflowIndex.xpathVariables("let $a := 1 return some $b in (1) satisfies $a = $b"));
     }
 

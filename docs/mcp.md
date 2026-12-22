@@ -56,8 +56,8 @@ works in a **temporary project** of its own, so every tool works, also those tha
 server stops (when the client ends it by force, it can stay behind). What should last, the agent gives you in the
 chat. `project_info` says `temporary` in this case.
 
-To work with files that stay, name a folder. For several integrations, give a **workspace**: a folder that holds one project folder per integration (`C:\work\cpi\Orders`,
-`C:\work\cpi\Billing`, …), with one entry for all of them:
+To work with files that stay, name a folder. For several integrations, give a **workspace**: a folder that holds one
+project folder per integration (`C:\work\cpi\Orders`, `C:\work\cpi\Billing`, …), with one entry for all of them:
 
 ```json
 {
@@ -70,11 +70,11 @@ To work with files that stay, name a folder. For several integrations, give a **
 }
 ```
 
-The server then starts without an open project; the run tools take sources given inline at once. `project_info` lists the workspace's folders under `projects`, and
-`open_project` opens one of them, or creates a new one with `create: true` (the layout of the app's
-*Import iFlow…* without a project). The agent works in one project at a time and never outside the workspace (hidden folders such as `.git` are
-neither listed nor opened);
-ask it, for example, *"Open the project Orders"* or *"Create a project Billing and import C:\Downloads\Billing.zip"*.
+The server then starts without an open project (no temporary one either). The run tools take inline sources at once;
+files need an open project: `project_info` lists the workspace's folders under `projects`, and `open_project` opens
+one of them, or creates a new one with `create: true` (the layout of the app's *Import iFlow…* without a project).
+The agent works in one project at a time and never outside the workspace (hidden folders such as `.git` are neither
+listed nor opened); ask it, for example, *"Open the project Orders"* or *"Create a project Billing and import C:\Downloads\Billing.zip"*.
 For a single project, give `"--project", "C:\\work\\my-cpi-project"` instead of `--workspace` (not both).
 
 **Codex** (`~/.codex/config.toml`):
@@ -82,10 +82,10 @@ For a single project, give `"--project", "C:\\work\\my-cpi-project"` instead of 
 ```toml
 [mcp_servers.cpi-workbench]
 command = 'C:\Users\<user>\AppData\Local\CPI Workbench\cpi-workbench.exe'
-args = ["mcp", "--workspace", 'C:\work\cpi']   # or "--project", 'C:\work\my-cpi-project'
+args = ["mcp", "--workspace", 'C:\work\cpi']   # or "--project", 'C:\work\my-cpi-project'; ["mcp"] alone: no project
 ```
 
-In both, replace `<user>` with your Windows user name (the folder under `C:\Users`) and the folder with yours,
+In all of these, replace `<user>` with your Windows user name (the folder under `C:\Users`) and the folder with yours,
 then restart the client. With the `.msi`, the executable is `C:\Program Files\CPI Workbench\cpi-workbench.exe`.
 A folder you name must exist; a workspace may start empty.
 
@@ -97,8 +97,11 @@ it finds the checkout's engine jars.
 
 ## Working from Claude Desktop
 
-With only CPI Workbench configured, Claude Desktop can access the project through this server;
-a separate filesystem server is not required. For example, with an
+Without a project, describe the iFlow or paste a sample message in the chat: the agent writes each step, runs it with
+the source inline, passes the result to the next step by `runId` and shows you the final sources.
+
+With a project, Claude Desktop reaches its files through this server; a separate filesystem server is not required.
+For example, with an
 iFlow and a sample message in the project: *"Here is the iFlow Order_Replication and inputs/order.xml. Write the
 mapping to the S/4 format and try it."* The agent lists the project (`project_info`), reads the input and the
 iFlow's files (`read_file`), writes the mapping and runs it (`run_xslt`) until the output is right, and shows

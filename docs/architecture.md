@@ -20,8 +20,8 @@ over stdio. Every engine can also serve HTTP on localhost (`serve --http <port>`
 browser mode. The main methods are:
 
 * `xslt.run` (explicit run), `xslt.preview` (automatic runs, separate configuration and cache without
-  reflexive Java functions), `xsd.validate`, `xsd.infer` (a draft schema from samples), `xpath.eval`, `split.run`, `filter.run`, `gather.run`, `convert.run`,
-  `encode.run`, `decode.run`, `digest.run` (XML engines),
+  reflexive Java functions), `xsd.validate`, `xsd.infer` (`XsdInfer`: a draft schema from samples, validated against
+  each of them), `xpath.eval`, `split.run`, `filter.run`, `gather.run`, `convert.run`, `encode.run`, `decode.run`, `digest.run` (XML engines),
 * `groovy.run`, `simple.eval`, `contentModifier.run` (Groovy engines); the Content Modifier keeps one
   exchange across XPath using single-use, project-bound continuations (`contentModifier.advance` and
   `contentModifier.discard`, up to eight paused exchanges per engine, expiring after one minute).
@@ -79,7 +79,7 @@ submissions and interrupts waits for the direct child, not arbitrary processes s
 The shell's executable also runs headless as an MCP server (`cpi-workbench mcp`, [MCP server](mcp.md)):
 it starts the same engines through the same supervisor (`engine.rs`), sends the open project with each call
 (`project.request`, so `open_project` in a `--workspace` switches without restarting an engine), and maps each
-tool to engine calls. Its flow-step tool repeats the UI's calls to the engines, step by step (`mcp/flow.rs`);
+tool to engine calls. Without a folder that project is a temporary one, created at the start and deleted at the end. Its flow-step tool repeats the UI's calls to the engines, step by step (`mcp/flow.rs`);
 `mcp/whereused.rs`, `mcp/functions.rs` and `mcp/iflowmodel.rs` repeat what the Where used tab, the Groovy tab's
 function list and the Diagram tab compute in TypeScript. Fixtures under `testdata/*-parity` keep each pair in step.
 The app leads: the tools add no function of their own.

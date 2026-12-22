@@ -13,7 +13,7 @@ inspect its output, diagnostics and logs—without deploying to a tenant.
 | XSLT Mapping | Saxon-HE **9.9** (CPI's release line, but not its EE edition) or **12**, typed CPI parameter binding, `hci:setHeader` / `hci:setProperty`, project-local includes. |
 | Groovy Script | **1.x: Groovy 2.4.21**, **2.x: Groovy 4.0.29**, both on **Camel 3.14.7 / Java 21**, with clean-room Script APIs, MPL, console and local platform mocks. |
 | Message Mapping functions | Groovy custom functions with `MappingContext`, per-context arguments and `Output`; not graphical `.mmap` execution. |
-| XSD / XPath | XML Schema 1.0 validation, XPath 3.1 or 1.0, highlighted matches and XPath at cursor. |
+| XSD / XPath | XML Schema 1.0 validation, a draft XSD derived from sample XML, XPath 3.1 or 1.0, highlighted matches and XPath at cursor. |
 | Flow Steps | Content Modifier, Filter, Router, General / Iterating Splitter, Gather, JSON ↔ XML / XML ↔ CSV converters, Encoder / Decoder (Base64, GZIP, ZIP) and Message Digest. |
 
 Around the steps:
@@ -25,7 +25,8 @@ Around the steps:
   and which iFlows call which through ProcessDirect or JMS, with a search across all of them.
 - **Checks while you work**: runtime comparison (Saxon 9.9 vs 12, Groovy 1.x vs 2.x), run history, Groovy
   migration hints and a fidelity indicator per step.
-- **Automation**: command-line engine jars and a built-in [MCP server](docs/mcp.md) for coding agents.
+- **Automation**: command-line engine jars and a built-in [MCP server](docs/mcp.md) for coding agents,
+  with or without a project.
 - **CPI Helper**: traced messages arrive by pasted links, browser-mode links or an opt-in desktop receiver with
   confirmation.
 

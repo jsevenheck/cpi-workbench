@@ -360,7 +360,7 @@ Features, for a later release:
   from an XSLT, whose output depends on its input (`xsl:copy-of`, identity templates, computed names).
 * Code signing and automatic update installation (§10.2); the manual update check exists.
 * From the iFlowTailor review (§10.5, W12): whether headers and properties cross a ProcessDirect call (needs SAP's
-  documentation or a probe first). Names an XPath reads as `$name` are listed in Where used (0.10.0).
+  documentation or a probe first).
 * Considered and still open (W12): a Markdown document per iFlow, a diff of two exports of one iFlow, review
   rules for iFlows, generated Spock / JUnit tests for scripts, a read-only view of Message Mappings, Groovy
   snippets.
@@ -383,6 +383,11 @@ Setup, tools, protocol revisions and privileges: [MCP server](mcp.md). Decisions
   (2026-11-13); since 2026-11-24 the server should do what the app does, so it is ported too.
 * **Workspace instead of free project paths:** `--workspace` serves its direct subfolders and `open_project`
   switches among them; a tool that opens any path was rejected, as it would remove the file boundary.
+* **A temporary project when no folder is given** (owner's request, 2026-12-22): an agent in Claude Desktop checks
+  what it writes in the chat without any setup. Inline sources alone were not enough: an XSLT include, `platform/`
+  data and an iFlow import need files. The working directory counts only when it is a CPI Workbench project, since
+  Claude Desktop starts servers in a folder that is none. A workspace without an open project gets no temporary one:
+  a save would silently miss the workspace.
 * **Results by reference:** opaque, bounded, process-local `runId` handles preserve bodies, headers
   and properties for chaining. Intermediate files were rejected because they persist and lose metadata.
 * **No sandbox or network server:** project file tools enforce paths; user code keeps the same
@@ -543,8 +548,11 @@ what the app already imports, by stage:
   queue, matched exactly after resolving parameters. Both are computed by `IflowIndex` for the tab and MCP alike.
 * **Taken in a third step:** Groovy migration lint rules from the Groovy 3.0 and 4.0 release notes (§6.4). Java
   8 → 21 rules were dropped: 1.x and 2.x both run on Java 21 (F48), so they are no difference between the steps.
-* **Next candidates:** names an XPath reads as `$name`; whether headers and properties cross a ProcessDirect call (needs SAP's
-  documentation or a probe before the app says so).
+* **Taken in a fourth step (0.10.0):** names an XPath reads as `$name`, only where CPI is known to resolve them
+  (F39): Content Modifier XPath rows, Filter and Router XML conditions. Splitter and Gather lack that evidence, and
+  the key of a Message Digest's filter is unknown (F62).
+* **Next candidate:** whether headers and properties cross a ProcessDirect call (needs SAP's documentation or a
+  probe before the app says so).
 * **Open, previously not taken:** a Markdown document per iFlow and a diff of two exports of one iFlow (the 0.6.0
   review left out an architecture document generator and schema / contract diffs, §10.6); review rules for
   iFlows (a governance lint was not taken, see below); generated Spock / JUnit tests for scripts against the

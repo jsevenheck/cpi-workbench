@@ -19,6 +19,7 @@ need to be open, and runs by the agent do not appear in it. The two share only t
 | Windows, `setup.exe` | `%LOCALAPPDATA%\CPI Workbench\cpi-workbench.exe` |
 | Windows, `.msi` | `C:\Program Files\CPI Workbench\cpi-workbench.exe` |
 | macOS | `/Applications/CPI Workbench.app/Contents/MacOS/cpi-workbench` |
+| Linux, `.deb` | `/usr/bin/cpi-workbench` |
 
 In the configurations below, replace `<user>` with your Windows user name (the folder under `C:\Users`) and the example
 folders with yours, then restart the client. With the `.msi`, the executable is `C:\Program Files\CPI Workbench\cpi-workbench.exe`.
@@ -107,12 +108,12 @@ desktop app's plain chat uses these servers or only Codex.
 ### Hermes Agent
 
 The Hermes Desktop app, the CLI and the messaging gateway of one installation share the same configuration: `mcp_servers` in
-`config.yaml` (Windows: `%LOCALAPPDATA%\hermes\config.yaml`; macOS: `~/.hermes/config.yaml`):
+`config.yaml` (Windows: `%LOCALAPPDATA%\hermes\config.yaml`; macOS and Linux: `~/.hermes/config.yaml`):
 
 ```yaml
 mcp_servers:
   cpi-workbench:
-    command: '${LOCALAPPDATA}\CPI Workbench\cpi-workbench.exe'   # .msi and macOS: the path from the table
+    command: '${LOCALAPPDATA}\CPI Workbench\cpi-workbench.exe'   # .msi, macOS, Linux: the path from the table
     args: ["mcp"]   # with files: ["mcp", "--workspace", 'C:\work\cpi']
     # trust: untrusted   # ask before every call
 ```
@@ -153,26 +154,28 @@ Or on the command line: `agy mcp add cpi-workbench <executable> mcp`. Antigravit
 
 ### On a Linux server (VPS)
 
-For an agent that runs on a server, such as Hermes Agent on a VPS. The MCP server needs no display and opens no port. There is no
-Linux package, so build it there from the release's tag, with the [requirements](building.md#requirements) (JDK 21, Maven, Node, Rust and the
-WebKitGTK packages, which the executable links to; GraalVM is not needed):
+For an agent that runs on a server, such as Hermes Agent, Claude Code or Codex on a VPS. The MCP server needs no display and
+opens no port. On Ubuntu 24.04+ or Debian 13+ (x64), install the [release's](https://github.com/jsevenheck/cpi-workbench/releases/latest)
+`.deb`:
 
 ```sh
-git clone --branch v0.10.0 --depth 1 https://github.com/jsevenheck/cpi-workbench ~/cpi-workbench && cd ~/cpi-workbench
-mvn -f engine/pom.xml package -DskipTests
-npm --prefix app ci && npm --prefix app run build
-TAURI_CONFIG='{"bundle":{"externalBin":null,"resources":null}}' cargo build --manifest-path app/src-tauri/Cargo.toml
+sudo apt install --no-install-recommends ./CPI-Workbench_<version>_amd64.deb
 ```
+
+It brings the engines and the Java runtime; `apt` adds the WebKitGTK libraries, which the executable links to also
+without a window (together up to 1 GB on a bare system).
+The command is `/usr/bin/cpi-workbench`, for example in Hermes' `config.yaml`:
 
 ```yaml
 mcp_servers:
   cpi-workbench:
-    command: /home/<user>/cpi-workbench/app/src-tauri/target/debug/cpi-workbench
+    command: /usr/bin/cpi-workbench
     args: ["mcp"]
 ```
 
-Keep the checkout: this debug build runs its engine jars, with the `java` on the agent's `PATH`. Scripts run
+or `claude mcp add cpi-workbench -- cpi-workbench mcp` and `codex mcp add cpi-workbench -- cpi-workbench mcp`. Scripts run
 with the rights of the agent's user on that server, without a sandbox; a separate user or container limits what they reach.
+On ARM servers and other distributions, [build it from source](building.md#mcp-server-from-source-arm-or-other-linux).
 
 ### Which folder the server uses
 
@@ -333,12 +336,15 @@ lists what is verified against CPI.
   The server stops when its stdin closes.
 * Tested with the official TypeScript SDK 1.32.2 and Python SDK 2.3.0 clients (both negotiate
   2025-11-25) and, for 2026-07-28, with the repository's own tests (`app/src-tauri/src/mcp/tests.rs`,
-  `app/scripts/mcp-smoke.mjs`, which CI runs on the release build on Windows and macOS).
+  `app/scripts/mcp-smoke.mjs`, which CI runs on the release build on Windows and macOS and on the installed package on Linux).
 * Clients tried on 2026-12-22 with a debug build on Linux, without a model: Hermes Agent 1.0.8 (its own MCP client ran XSLT,
   Groovy 1.x and 2.x, `derive_xsd` and the file tools in a temporary project, which was gone afterwards), Codex CLI 0.179.0
   (14 tools, one call), Claude Code 2.1.356 and Gemini CLI 0.74.1 (connected). Antigravity CLI 1.6.2 accepted the entry; its
   connection was not tried, since it needs a Google account. Not tried: these clients on Windows and macOS, and the
-  ChatGPT, Hermes and Antigravity desktop apps. The Linux server recipe was built from a fresh clone and driven by Hermes' client without a display.
+  ChatGPT, Hermes and Antigravity desktop apps. The build from
+  source for a Linux server was made from a fresh clone and driven by Hermes' client without a display.
+* The `.deb` was installed on bare Ubuntu 24.04, 26.04 and Debian 13 systems (chroot, no Java, no display) on 2026-12-22 and passed
+  `mcp-smoke.mjs` on each.
 
 The code is in `app/src-tauri/src/mcp/`. `flow.rs` repeats the Flow Steps tab's calls
 (`app/src/lib/flowcalls.ts`); the fixtures in `testdata/flow-parity` hold the calls both must make for a

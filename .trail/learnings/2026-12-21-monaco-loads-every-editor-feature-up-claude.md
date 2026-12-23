@@ -3,7 +3,7 @@ title: "Monaco loads every editor feature up front; dependency updates take the 
 author: Claude
 date: 2026-12-21
 branch: claude/admiring-bell-ux7bwr
-cost: { minutes: 88, tokens: 3217265 }
+cost: { minutes: 101, tokens: 3294952 }
 id: l-7100c1cf
 scope: repo
 status: active
@@ -36,6 +36,9 @@ touches:
 - Hermes Agent 1.0.8 reads only the capabilities from the MCP handshake; the instructions text never reaches the model. project_info's description therefore says that code written in the chat needs no project. A test holds it.
 - The docs state which clients were really tried, with version, and what was not tried.
 - A temporary MCP project left by a killed server is deleted by the next start without a folder: a lock file beside the folder is free once its server is gone (temporary_project, delete_abandoned in app/src-tauri/src/mcp/mod.rs). Codex CLI 0.179.0 kills its servers even on a clean exit, so every session left a folder, possibly with an imported iFlow.
+- The owner, 2026-12-22: releases carry a Linux package again (dropped 2026-11-11 after an outage of the Ubuntu mirrors), mainly for agents on a VPS.
+- Only a .deb for x64, built on ubuntu-24.04: a binary needs at least the glibc it was built against, so this one installs on Ubuntu 24.04, 26.04 and Debian 13. Checked on all three with mcp-smoke.mjs.
+- Standard runners are free for public repositories, so the third desktop job costs nothing.
 
 ## Tried and ruled out
 - `cargo update -p tauri --precise 2.13.0` alone: tauri-plugin-dialog 2.8.4 pins tauri-utils ~2.10, so the tauri family has to move together.
@@ -52,6 +55,8 @@ In the code: mcp/mod.rs folder_from, temporary_project, Server::in_temporary; mc
 - Hermes from PyPI: it still has 0.19.0. Version 1.x is installed from the tag in its GitHub repository.
 - Blog posts for Antigravity's config path: they name three different ones. Google's MCP page and `agy mcp add` agree on ~/.gemini/config/mcp_config.json.
 - Deleting leftovers by age: a server under a messaging gateway can run for weeks.
+- ubuntu-latest (26.04 since autumn 2026): the package would not be usable on 24.04.
+- ubuntu-22.04 as before, which would add Debian 12: GitHub retires that runner in April 2027.
 
 ## Watch out
 - Tauri 2.13 moves the Linux build from gtk-rs 0.18 to 0.19 / 0.22; the GTK/WebKit dev packages that built 0.18 build it too.
@@ -67,3 +72,5 @@ In the code: ProjectFiles.open (`create`), pickNewFolder in engine.ts, importInt
 - A client can be checked without a model or account: `hermes mcp test`, `claude mcp list`, `gemini mcp list` (trusted folder), and for Codex the app-server requests mcpServerStatus/list and mcpServer/tool/call. `agy mcp list` does not connect.
 
 In the code: app/src-tauri/src/mcp/tools.rs, mcp/tests.rs tool_definitions_follow_the_spec, docs/mcp.md
+- If the Ubuntu mirrors are down, the job's apt steps fail after 20 minutes and a release waits: re-run the job.
+In the code: .github/workflows/build.yml, docs/install.md, docs/mcp.md

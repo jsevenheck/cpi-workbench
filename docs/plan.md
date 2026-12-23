@@ -12,8 +12,8 @@ the roadmap retains design decisions, exclusions and genuinely open work.
 
 Testing a Groovy script or an XSLT mapping in SAP Integration Suite today means: change → deploy → wait → trigger → enable trace → open the monitor → read the payload → repeat. Each round takes minutes.
 
-CPI Workbench removes that loop. It is a local desktop app (distributed for Windows and macOS,
-with CLI/browser mode also available on Linux) where you:
+CPI Workbench removes that loop. It is a local desktop app (distributed for Windows, macOS
+and Ubuntu / Debian) where you:
 
 1. enter an **input message** — body, headers, exchange properties,
 2. pick a **Groovy script** (1.x or 2.x), an **XSLT mapping** or a **flow step**,
@@ -216,6 +216,8 @@ Details: [architecture](architecture.md).
 * One **all-in-one offline installer** includes both native XML engines, both Groovy engines and
   a shared, jlink-trimmed Java 21 runtime. No first-use download or separate Groovy pack.
 * Windows NSIS installs per user without admin rights; MSI installs per machine. macOS uses a DMG.
+* Linux gets a `.deb` for Ubuntu 24.04+ and Debian 13+ (x64), dropped after 0.3.0 and back since 0.10.0 (owner's request,
+  2026-12-22): coding agents often run on a server. No `.rpm`, AppImage or ARM build until someone needs one.
 * Native XML work needs no JVM. Groovy starts on demand, uses AppCDS and stops after 10 idle minutes.
 * Compiled scripts/stylesheets are cached by content and profile. JVM heap is fixed at 512 MB;
   engine calls time out after 30 seconds. These are not project-configurable settings.

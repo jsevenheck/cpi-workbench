@@ -23,6 +23,8 @@ of its version.
   project of its own: an agent checks the scripts, mappings, schemas and flow steps it writes in the chat at once, and
   can save what a step reads (an XSLT include, `platform/` data) or import an iFlow. The folder is deleted when the
   server stops, or at the next start if the client killed the server; `project_info`, `save_file` and `import_iflow` say `temporary`.
+- **A Linux package again:** a `.deb` for Ubuntu 24.04+ and Debian 13+ (x64), the desktop app and, on a server without a
+  display, the MCP server for agents that run there (docs/mcp.md, *On a Linux server*). 0.3.0 was the last release with one.
 - **MCP setup for more agents:** Hermes Agent (CLI, desktop app, on a Linux server), ChatGPT desktop / Codex and Google
   Antigravity / Gemini CLI, next to Claude Code and Claude Desktop. `project_info`'s description now also says that code written in the chat needs no project, for clients
   that do not show the model the server's instructions (Hermes Agent).

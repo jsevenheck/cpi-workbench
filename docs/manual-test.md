@@ -5,7 +5,7 @@ MCP server (`app/scripts/mcp-smoke.mjs`). It does not cover installing the app, 
 desktop window or a real MCP client. This page is the hand check for that, written for Windows; on
 macOS the steps are the same apart from section 1 and the paths.
 
-Sections 1–3 and 5 are required, 4 and 6 optional; about 1 to 1.5 hours. Tenant-only checks require
+Sections 1–3 and 5 are required, 4, 6 and 7 optional; about 1 to 1.5 hours. Tenant-only checks require
 CPI Helper and a test tenant; record them as not run when unavailable, rather than passed. For each
 failure, note the step, expected/actual behaviour and error text or screenshot. Do not release with
 a required failure. Keep dated results in the release/PR record, not in this reusable checklist.
@@ -230,7 +230,13 @@ The configurations for ChatGPT desktop / Codex, Hermes Agent and Antigravity / G
 | 6.3 | The same in the Hermes Desktop app with the local machine selected | As in 6.2; the Hermes CLI and the app share the entry. |
 | 6.4 | The request of 5.22 in Codex (or ChatGPT desktop) and in the Antigravity app | As in 5.22. In ChatGPT desktop, note whether a plain chat offers the tools or only Codex. |
 
-## 7. Release
+## 7. Linux (optional)
+
+On Ubuntu 24.04+ or Debian 13+, install the run's `.deb` (`sudo apt install ./<file>.deb`), start **CPI Workbench** from the applications
+menu, open the copy with **Open folder…** and run an XSLT and a Groovy script. CI checks the installed package as an MCP server
+only; the window was last seen starting on 26.04 on a virtual display (2026-12-22).
+
+## 8. Release
 
 When the required sections pass, follow [Releasing](building.md#releasing). After the release job,
 check that the release holds the installers, the engine jars and `SHA256SUMS.txt`.

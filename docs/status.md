@@ -20,7 +20,7 @@ limits in [Fidelity](fidelity.md), and research evidence and future work in the 
 | CLI and debugging | The engine jars run a mapping, script, schema or XPath from a terminal; a script stops at breakpoints when its engine jar runs under JDWP (`docs/debugging.md`) | Breakpoints were tried with jdb only, not in an IDE, and the app has no debugger. |
 | Regression tests (internal) | `case.json` cases in `testdata/regression-project/tests` run on all four engines in CI ([format](test-cases.md)): expected bodies/headers/properties, `expect.ignore`, mapping-function arguments, JUnit XML (`test --junit`) | Not a user feature (2026-11-17). The JUnit report follows Maven Surefire's layout and has not been tried with a CI reporter. |
 | MCP | Fourteen tools, without a project (a temporary one per session), with one project or a workspace of projects (`--workspace`, `open_project`), project files, iFlow import, where-used search and overview as in the app, the iFlow diagram as text, script function lists read from the text, source-derived reference, `develop_step` prompt, run chaining by `runId` with `brief` results | Separate process from the UI. When the client ends the server by force, its temporary project stays in the temp folder until the next start without a folder. Same code-execution privileges as the engines; result handles are bounded and process-local. A run over the 64 MiB run cache gets no `runId`; a result over the 1 MiB preview has its longest lists cut. |
-| Distribution | All-in-one Windows x64 and macOS Apple Silicon installers, engine jars, manual update check | No code signing/notarization or automatic update installation. No current Linux installer or Intel Mac build. |
+| Distribution | All-in-one Windows x64 and macOS Apple Silicon installers, a `.deb` for Ubuntu 24.04+ / Debian 13+ (x64), engine jars, manual update check | No code signing/notarization or automatic update installation. No Intel Mac, Linux ARM or `.rpm` build. |
 
 ## Evidence and automated coverage
 
@@ -68,7 +68,7 @@ limits in [Fidelity](fidelity.md), and research evidence and future work in the 
   replayed by the UI's and the MCP server's tests, and the local receiver's origin, size,
   concurrency and deadline checks.
 * **CI:** engines on Linux, Windows and macOS; browser e2e on Windows; shell tests, native builds,
-  installers and release-binary MCP smoke tests on Windows and macOS. Commands: [Building](building.md).
+  installers and release-binary MCP smoke tests on Windows, macOS and Linux (there the installed package). Commands: [Building](building.md).
 
 Unit-test counts are intentionally not duplicated here; the test runner and CI report them.
 The receiver's store/event coordination and browser XML warning paths do not yet have permanent

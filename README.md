@@ -48,10 +48,10 @@ Java calls are **not sandboxed**: run code you trust ([access rules](docs/user-g
 
 ## Install and start
 
-Download a Windows x64 or macOS Apple Silicon installer from the
+Download the installer for Windows x64, macOS Apple Silicon or Ubuntu / Debian x64 from the
 **[latest release](https://github.com/jsevenheck/cpi-workbench/releases/latest)**. It includes the
 engines and Java runtime. Installers are unsigned; [Installing](docs/install.md) explains first-start
-warnings, managed-device restrictions and CLI/Linux alternatives.
+warnings, managed-device restrictions, Linux and CLI alternatives.
 
 1. Open a project folder and press **Init**, use **Import iFlow…** for an exported iFlow, or open [`examples/demo-project`](examples/demo-project/README.md).
 2. Open a mapping or script, enter the input and press **Ctrl+Enter**.

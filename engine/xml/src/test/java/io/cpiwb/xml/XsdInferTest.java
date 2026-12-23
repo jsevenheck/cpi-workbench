@@ -167,16 +167,27 @@ class XsdInferTest {
         schema(infer("<a xmlns:xsi='http://www.w3.org/2001/XMLSchema-instance' xsi:noNamespaceSchemaLocation='" + xsd.toUri() + "'/>"));
     }
 
-    /** Many wide rows of the same shape (a table export) stay fast. */
+    /**
+     * Many wide rows of the same shape (a table export) stay fast. Compared with as many elements in narrow rows, not
+     * with a time limit, as CI runners differ in speed: 2 to 5 times as long, 20 and more if each row's order is compared.
+     */
     @Test
     void manyWideRows() {
+        long narrow = inferTable(10, 30_000);
+        long wide = inferTable(1_000, 300);
+        assertTrue(wide < 10 * narrow, "wide rows: " + wide / 1_000_000 + " ms, narrow rows: " + narrow / 1_000_000 + " ms");
+    }
+
+    private static long inferTable(int columns, int rows) {
         StringBuilder row = new StringBuilder("<r>");
-        for (int i = 0; i < 300; i++) {
+        for (int i = 0; i < columns; i++) {
             row.append("<f").append(i).append("/>");
         }
         row.append("</r>");
-        String xml = "<t>" + row.toString().repeat(3000) + "</t>";
-        org.junit.jupiter.api.Assertions.assertTimeout(java.time.Duration.ofSeconds(10), () -> schema(infer(xml)));
+        String xml = "<t>" + row.toString().repeat(rows) + "</t>";
+        long start = System.nanoTime();
+        schema(infer(xml));
+        return System.nanoTime() - start;
     }
 
     /** The open document is often also in the chosen folder: one sample, not two. */

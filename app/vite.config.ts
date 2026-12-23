@@ -8,7 +8,7 @@ export default defineConfig({
   clearScreen: false,
   base: './',
   resolve: {
-    // Monaco 0.57 bundles its own DOMPurify 3.4.15 (esm/vs/base/browser/dompurify), which npm overrides do not reach and
+    // Monaco (0.57: 3.4.15, 0.58: 3.4.17) bundles its own DOMPurify (esm/vs/base/browser/dompurify), which npm overrides do not reach and
     // which has published advisories; its one importer (domSanitize.js) gets the patched package instead.
     alias: [{ find: /^\.\/dompurify\/dompurify\.js$/, replacement: 'dompurify' }],
   },

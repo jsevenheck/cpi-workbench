@@ -1,6 +1,6 @@
 import { EXAMPLES } from './examples';
 import type { IflowModel } from './iflowmodel';
-import type { IndexEntry, IndexedIflow, Link } from './whereused';
+import type { IndexEntry, IndexedIflow, Link, ParameterValues } from './whereused';
 import { addRun, type HistoryEntry } from './history';
 import { call, flowEngineCall, openProject, closeProject as closeEngineProject, availableProfiles, DEFAULT_PROFILE, EngineError, type Profile, type ProfileInfo } from './engine';
 import type { Diagnostic, FileEntry, GroovyResult, Row, XsltResult } from './types';
@@ -47,6 +47,8 @@ export const whereUsed = $state({
   /** The query the hits are for. */
   searched: '',
   index: [] as IndexedIflow[],
+  /** Parameter names that iFlows give different values (engine `iflow.index`). */
+  parameterValues: [] as ParameterValues[],
   /** ProcessDirect addresses and JMS queues with the iFlows at both ends (engine `iflow.index`). */
   links: [] as Link[],
   /** The index's error (iflow.index). */
@@ -101,6 +103,7 @@ export async function loadIflowIndex() {
     const r = await call('iflow.index');
     if (seq !== indexSeq) return;
     whereUsed.index = r.iflows;
+    whereUsed.parameterValues = r.parameterValues ?? [];
     whereUsed.links = r.links ?? [];
     whereUsed.error = '';
   } catch (e) {
@@ -281,7 +284,8 @@ export const xsd = $state({
   schema: '',
   savedSchema: '',
   body: '',
-  result: null as null | { ok: boolean; valid: boolean; diagnostics: Diagnostic[]; timing: { totalMs: number } },
+  /** derived: the number of samples when the result is a derived draft, not a validation. */
+  result: null as null | { ok: boolean; valid: boolean; diagnostics: Diagnostic[]; timing: { totalMs: number }; derived?: number },
   running: false,
 });
 
@@ -345,19 +349,21 @@ export const dialog = $state({
   /** false: a yes/no question without a text field. */
   input: true,
   okLabel: 'OK',
+  /** The text field may stay empty. */
+  optional: false,
   resolve: null as null | ((r: { value: string; checked: boolean } | null) => void),
 });
 
-export function ask(title: string, value: string, checkboxLabel = ''): Promise<{ value: string; checked: boolean } | null> {
+export function ask(title: string, value: string, checkboxLabel = '', optional = false): Promise<{ value: string; checked: boolean } | null> {
   return new Promise((resolve) => {
-    Object.assign(dialog, { open: true, title, value, checkboxLabel, checked: true, input: true, okLabel: 'OK', resolve });
+    Object.assign(dialog, { open: true, title, value, checkboxLabel, checked: true, input: true, okLabel: 'OK', optional, resolve });
   });
 }
 
 /** In-app confirmation (window.confirm is not available in every desktop webview). */
 export function confirm(title: string, okLabel = 'OK'): Promise<boolean> {
   return new Promise((resolve) => {
-    Object.assign(dialog, { open: true, title, value: '', checkboxLabel: '', checked: true, input: false, okLabel,
+    Object.assign(dialog, { open: true, title, value: '', checkboxLabel: '', checked: true, input: false, okLabel, optional: false,
       resolve: (r: unknown) => resolve(r !== null) });
   });
 }
@@ -366,7 +372,7 @@ export function closeDialog(ok: boolean) {
   const r = dialog.resolve;
   dialog.open = false;
   dialog.resolve = null;
-  r?.(ok && (!dialog.input || dialog.value.trim()) ? { value: dialog.value.trim(), checked: dialog.checked } : null);
+  r?.(ok && (!dialog.input || dialog.optional || dialog.value.trim()) ? { value: dialog.value.trim(), checked: dialog.checked } : null);
 }
 
 function fail(e: unknown) {
@@ -792,7 +798,7 @@ export async function closeProject() {
 function resetWhereUsed() {
   whereUsedSeq++;
   indexSeq++;
-  Object.assign(whereUsed, { query: '', kind: '', iflow: '', hits: [], searched: '', index: [], links: [], error: '', searchError: '', searchFailed: false, indexLoading: false });
+  Object.assign(whereUsed, { query: '', kind: '', iflow: '', hits: [], searched: '', index: [], parameterValues: [], links: [], error: '', searchError: '', searchFailed: false, indexLoading: false });
 }
 
 export async function refreshFiles() {
@@ -1645,6 +1651,42 @@ export async function runXsd() {
       input: { body: xsd.body },
     }, app.profile);
     if (seq === xsdSeq) xsd.result = r;
+  } catch (e) {
+    if (seq === xsdSeq) fail(e);
+  } finally {
+    if (seq === xsdSeq) xsd.running = false;
+  }
+}
+
+/** A draft schema from the XML document and, in a project, further sample files or folders; it opens unsaved. */
+export async function deriveSchema() {
+  let paths: string[] = [];
+  if (app.project) {
+    const more = await ask('Derive a draft schema from the XML document. More samples (optional): project files or folders, separated by commas', '', '', true);
+    if (!more) return;
+    paths = more.value.split(',').map((p) => p.trim()).filter(Boolean);
+  }
+  if (!xsd.body.trim() && !paths.length) {
+    app.error = 'Paste a sample message into the XML document first.';
+    return;
+  }
+  if (!(await mayDiscard('xsd'))) return;
+  const project = app.project;
+  const before = xsd.schema;
+  const seq = ++xsdSeq;
+  xsd.running = true;
+  app.error = '';
+  try {
+    const r = await call('xsd.infer', { samples: xsd.body.trim() ? [xsd.body] : [], paths }, app.profile);
+    const isCurrent = () => seq === xsdSeq && app.project === project;
+    if (!isCurrent()) return;
+    // The schema was edited, or another one opened, while the draft was under way.
+    if (r.schema && xsd.schema !== before && !(await mayDiscard('xsd') && isCurrent())) return;
+    if (r.schema) {
+      setEditorDocument('xsd', null, r.schema, '');
+      xsd.casePath = null;
+    }
+    xsd.result = { ok: r.ok, valid: r.ok, diagnostics: r.diagnostics, timing: r.timing, derived: r.samples };
   } catch (e) {
     if (seq === xsdSeq) fail(e);
   } finally {

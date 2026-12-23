@@ -12,8 +12,8 @@ the roadmap retains design decisions, exclusions and genuinely open work.
 
 Testing a Groovy script or an XSLT mapping in SAP Integration Suite today means: change → deploy → wait → trigger → enable trace → open the monitor → read the payload → repeat. Each round takes minutes.
 
-CPI Workbench removes that loop. It is a local desktop app (distributed for Windows and macOS,
-with CLI/browser mode also available on Linux) where you:
+CPI Workbench removes that loop. It is a local desktop app (distributed for Windows, macOS
+and Ubuntu / Debian) where you:
 
 1. enter an **input message** — body, headers, exchange properties,
 2. pick a **Groovy script** (1.x or 2.x), an **XSLT mapping** or a **flow step**,
@@ -216,6 +216,8 @@ Details: [architecture](architecture.md).
 * One **all-in-one offline installer** includes both native XML engines, both Groovy engines and
   a shared, jlink-trimmed Java 21 runtime. No first-use download or separate Groovy pack.
 * Windows NSIS installs per user without admin rights; MSI installs per machine. macOS uses a DMG.
+* Linux gets a `.deb` for Ubuntu 24.04+ and Debian 13+ (x64), dropped after 0.3.0 and back since 0.10.0 (owner's request,
+  2026-12-22): coding agents often run on a server. No `.rpm`, AppImage or ARM build until someone needs one.
 * Native XML work needs no JVM. Groovy starts on demand, uses AppCDS and stops after 10 idle minutes.
 * Compiled scripts/stylesheets are cached by content and profile. JVM heap is fixed at 512 MB;
   engine calls time out after 30 seconds. These are not project-configurable settings.
@@ -355,24 +357,12 @@ Verification and quality:
 
 Features, for a later release:
 
-* **An XSD from sample XML** (owner's request, 2026-12-10; the owner's likely pick for the release after 0.9.0,
-  not decided). The XSD tab keeps validating and also derives a schema
-  from one or more XML samples, e.g. a payload or an XSLT output, as a draft to edit: CPI needs XSDs for Message
-  Mapping, the XML Validator and the XML ↔ CSV converter, and often only sample messages exist. Not derived from
-  an XSLT: its output depends on the input (`xsl:copy-of`, identity templates, computed names), so a schema read
-  from the stylesheet would be incomplete. Inference is heuristic: one sample makes everything required and
-  single, types are guessed from text (`00123`), `sequence` versus `choice` is a guess, and each namespace needs
-  its own file. Proposed: a small inferrer of our own in `engine/xml` (Trang's last release is from 2009 and
-  XMLBeans is large; either would have to build as a native image); first version with simple types,
-  `minOccurs` / `maxOccurs` from several samples, optional attributes and one namespace per file. Not CPI
-  behaviour, so no fidelity row; the UI calls the result a draft.
+* The derived draft XSD (0.10.0; [user guide](user-guide.md#xsd-and-xpath)) handles one namespace per schema:
+  samples whose elements use several namespaces would need one file per namespace with `xs:import`. Not derived
+  from an XSLT, whose output depends on its input (`xsl:copy-of`, identity templates, computed names).
 * Code signing and automatic update installation (§10.2); the manual update check exists.
-* Smaller Where used results for packages with many iFlows (review of 0.9.0, F06): each parameter lists every other
-  iFlow's different value, so n iFlows with one name and n different values give n × (n − 1) entries; MCP's
-  overview then cuts the result (`resultShortened`; one iFlow with `iflow` comes whole). Group the values per name
-  once in `iflow.index` and change the tab and MCP together.
-* From the iFlowTailor review (§10.5, W12): names an XPath reads as `$name` in Where used; whether headers and
-  properties cross a ProcessDirect call (needs SAP's documentation or a probe first).
+* From the iFlowTailor review (§10.5, W12): whether headers and properties cross a ProcessDirect call (needs SAP's
+  documentation or a probe first).
 * Considered and still open (W12): a Markdown document per iFlow, a diff of two exports of one iFlow, review
   rules for iFlows, generated Spock / JUnit tests for scripts, a read-only view of Message Mappings, Groovy
   snippets.
@@ -395,6 +385,13 @@ Setup, tools, protocol revisions and privileges: [MCP server](mcp.md). Decisions
   (2026-11-13); since 2026-11-24 the server should do what the app does, so it is ported too.
 * **Workspace instead of free project paths:** `--workspace` serves its direct subfolders and `open_project`
   switches among them; a tool that opens any path was rejected, as it would remove the file boundary.
+* **A temporary project when no folder is given** (owner's request, 2026-12-22): an agent in Claude Desktop checks
+  what it writes in the chat without any setup. Inline sources alone were not enough: an XSLT include, `platform/`
+  data and an iFlow import need files. The working directory counts only when it is a CPI Workbench project, since
+  Claude Desktop starts servers in a folder that is none. A workspace without an open project gets no temporary one:
+  a save would silently miss the workspace.
+* **What an agent must know stands in the tools' descriptions**, not only in the server's `instructions`: Hermes Agent 1.0.8
+  reads only the capabilities from the handshake and never shows the model the text (its source, 2026-12-22).
 * **Results by reference:** opaque, bounded, process-local `runId` handles preserve bodies, headers
   and properties for chaining. Intermediate files were rejected because they persist and lose metadata.
 * **No sandbox or network server:** project file tools enforce paths; user code keeps the same
@@ -555,8 +552,11 @@ what the app already imports, by stage:
   queue, matched exactly after resolving parameters. Both are computed by `IflowIndex` for the tab and MCP alike.
 * **Taken in a third step:** Groovy migration lint rules from the Groovy 3.0 and 4.0 release notes (§6.4). Java
   8 → 21 rules were dropped: 1.x and 2.x both run on Java 21 (F48), so they are no difference between the steps.
-* **Next candidates:** names an XPath reads as `$name`; whether headers and properties cross a ProcessDirect call (needs SAP's
-  documentation or a probe before the app says so).
+* **Taken in a fourth step (0.10.0):** names an XPath reads as `$name`, only where CPI is known to resolve them
+  (F39): Content Modifier XPath rows, Filter and Router XML conditions. Splitter and Gather lack that evidence, and
+  the key of a Message Digest's filter is unknown (F62).
+* **Next candidate:** whether headers and properties cross a ProcessDirect call (needs SAP's documentation or a
+  probe before the app says so).
 * **Open, previously not taken:** a Markdown document per iFlow and a diff of two exports of one iFlow (the 0.6.0
   review left out an architecture document generator and schema / contract diffs, §10.6); review rules for
   iFlows (a governance lint was not taken, see below); generated Spock / JUnit tests for scripts against the

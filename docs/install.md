@@ -9,9 +9,10 @@ need Java, Groovy or Saxon on your machine.
 |---|---|
 | Windows 10/11 (x64) | `CPI-Workbench_<version>_x64-setup.exe`, or the `.msi` |
 | macOS 11 or later, Apple Silicon | `CPI-Workbench_<version>_aarch64.dmg` |
+| Ubuntu 24.04 or later, Debian 13 or later (x64) | `CPI-Workbench_<version>_amd64.deb` |
 | Command line, any OS with Java 17+ | `cpiwb-xml-he99-<version>.jar` and the other `cpiwb-*.jar` files |
 
-Current releases have no Intel Mac build or Linux installer. On Linux, use the command-line jars
+Current releases have no Intel Mac build and no package for ARM or other Linux distributions. There, use the command-line jars
 or [browser mode](user-guide.md#browser-mode-no-desktop-shell-needed), or build the desktop app
 from source ([Building](building.md)). `SHA256SUMS.txt` lists the release files' checksums.
 
@@ -103,6 +104,19 @@ is not the macOS procedure. Prefer **Open Anyway** as described in
 [Apple's guidance](https://support.apple.com/en-us/102445). On a managed Mac, these settings may be
 unavailable: ask IT rather than using the terminal command to work around a restriction. Do not
 disable Gatekeeper globally or override a warning that the app contains malware.
+
+## Linux
+
+```sh
+sudo apt install ./CPI-Workbench_<version>_amd64.deb
+```
+
+`apt` also installs WebKitGTK 4.1, which the app's window needs. The command is `cpi-workbench`; `sudo apt remove cpi-workbench`
+uninstalls it. The package is not signed: compare it with `SHA256SUMS.txt` first (`sha256sum CPI-Workbench_<version>_amd64.deb`).
+A new version is installed the same way, over the old one.
+
+On a server without a display the same package runs the MCP server for coding agents:
+[On a Linux server](mcp.md#on-a-linux-server-vps).
 
 ## Command line
 

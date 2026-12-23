@@ -13,7 +13,7 @@ inspect its output, diagnostics and logs—without deploying to a tenant.
 | XSLT Mapping | Saxon-HE **9.9** (CPI's release line, but not its EE edition) or **12**, typed CPI parameter binding, `hci:setHeader` / `hci:setProperty`, project-local includes. |
 | Groovy Script | **1.x: Groovy 2.4.21**, **2.x: Groovy 4.0.29**, both on **Camel 3.14.7 / Java 21**, with clean-room Script APIs, MPL, console and local platform mocks. |
 | Message Mapping functions | Groovy custom functions with `MappingContext`, per-context arguments and `Output`; not graphical `.mmap` execution. |
-| XSD / XPath | XML Schema 1.0 validation, XPath 3.1 or 1.0, highlighted matches and XPath at cursor. |
+| XSD / XPath | XML Schema 1.0 validation, a draft XSD derived from sample XML, XPath 3.1 or 1.0, highlighted matches and XPath at cursor. |
 | Flow Steps | Content Modifier, Filter, Router, General / Iterating Splitter, Gather, JSON ↔ XML / XML ↔ CSV converters, Encoder / Decoder (Base64, GZIP, ZIP) and Message Digest. |
 
 Around the steps:
@@ -25,7 +25,8 @@ Around the steps:
   and which iFlows call which through ProcessDirect or JMS, with a search across all of them.
 - **Checks while you work**: runtime comparison (Saxon 9.9 vs 12, Groovy 1.x vs 2.x), run history, Groovy
   migration hints and a fidelity indicator per step.
-- **Automation**: command-line engine jars and a built-in [MCP server](docs/mcp.md) for coding agents.
+- **Automation**: command-line engine jars and a built-in [MCP server](docs/mcp.md) for coding agents,
+  with or without a project.
 - **CPI Helper**: traced messages arrive by pasted links, browser-mode links or an opt-in desktop receiver with
   confirmation.
 
@@ -47,10 +48,10 @@ Java calls are **not sandboxed**: run code you trust ([access rules](docs/user-g
 
 ## Install and start
 
-Download a Windows x64 or macOS Apple Silicon installer from the
+Download the installer for Windows x64, macOS Apple Silicon or Ubuntu / Debian x64 from the
 **[latest release](https://github.com/jsevenheck/cpi-workbench/releases/latest)**. It includes the
 engines and Java runtime. Installers are unsigned; [Installing](docs/install.md) explains first-start
-warnings, managed-device restrictions and CLI/Linux alternatives.
+warnings, managed-device restrictions, Linux and CLI alternatives.
 
 1. Open a project folder and press **Init**, use **Import iFlow…** for an exported iFlow, or open [`examples/demo-project`](examples/demo-project/README.md).
 2. Open a mapping or script, enter the input and press **Ctrl+Enter**.
@@ -78,8 +79,9 @@ For Claude Code on Windows, add `.mcp.json` to the project:
     "command": "${LOCALAPPDATA}\\CPI Workbench\\cpi-workbench.exe", "args": ["mcp"] } } }
 ```
 
-The app window need not be open. Claude Desktop and Codex name a folder instead: `--project` for one project, or
-`--workspace` for a folder with one project per integration, which the agent opens and creates as needed.
+The app window need not be open. In Claude Desktop the same `"args": ["mcp"]` works without a project, for sources
+written in the chat (use the full path as `command`). ChatGPT desktop / Codex, Hermes Agent and Google Antigravity / Gemini CLI
+have [entries of their own](docs/mcp.md#setup). To work with files, name a folder: `--project` for one project, or `--workspace` for a folder with one project per integration, which the agent opens and creates as needed.
 Configurations, other platforms and server privileges: [MCP setup](docs/mcp.md#setup).
 
 ## Documentation and contributing

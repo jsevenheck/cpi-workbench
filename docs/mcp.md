@@ -8,8 +8,10 @@ same engines and the same calls as the desktop app, offline.
 ## Setup
 
 The installed app brings the server. Any MCP client that starts local (stdio) servers can use it,
-for example Claude Code (terminal or the Code tab of the Claude desktop app), Claude Desktop or
-Codex. The client starts `cpi-workbench mcp` itself, in the background: the app window does not
+for example [Claude Code](#claude-code) (terminal or the Code tab of the Claude desktop app),
+[Claude Desktop](#claude-desktop), [ChatGPT desktop and Codex](#chatgpt-desktop-and-codex), [Hermes Agent](#hermes-agent) and
+[Google Antigravity or Gemini CLI](#google-antigravity-and-gemini-cli). What was tried with which version is under
+[Protocol](#protocol). The client starts `cpi-workbench mcp` itself, in the background: the app window does not
 need to be open, and runs by the agent do not appear in it. The two share only the project's files.
 
 | OS | Executable (default install location) |
@@ -17,8 +19,16 @@ need to be open, and runs by the agent do not appear in it. The two share only t
 | Windows, `setup.exe` | `%LOCALAPPDATA%\CPI Workbench\cpi-workbench.exe` |
 | Windows, `.msi` | `C:\Program Files\CPI Workbench\cpi-workbench.exe` |
 | macOS | `/Applications/CPI Workbench.app/Contents/MacOS/cpi-workbench` |
+| Linux, `.deb` | `/usr/bin/cpi-workbench` |
 
-**Claude Code:** a `.mcp.json` in the project folder (Windows, `setup.exe`):
+In the configurations below, replace `<user>` with your Windows user name (the folder under `C:\Users`) and the example
+folders with yours, then restart the client. With the `.msi`, the executable is `C:\Program Files\CPI Workbench\cpi-workbench.exe`.
+A folder you name must exist; a workspace may start empty. `"args": ["mcp"]` alone works without a project; `--project` or
+`--workspace` gives the agent files that stay ([Claude Desktop](#claude-desktop) explains the three; they work the same in every client).
+
+### Claude Code
+
+A `.mcp.json` in the project folder (Windows, `setup.exe`):
 
 ```json
 {
@@ -36,10 +46,30 @@ so the file can be committed with the project. On macOS, use the path from the t
 Code asks once before it starts the servers of a project's `.mcp.json`. Instead of the file, one
 command adds the server for you alone: `claude mcp add cpi-workbench -- <executable> mcp`.
 
-**Claude Desktop** (*Settings → Developer → Edit Config*, `claude_desktop_config.json`) and other
-clients without a project folder name the folder the server works in. For several integrations, give a
-**workspace**: a folder that holds one project folder per integration (`C:\work\cpi\Orders`,
-`C:\work\cpi\Billing`, …), with one entry for all of them:
+### Claude Desktop
+
+*Settings → Developer → Edit Config* (`claude_desktop_config.json`). It works **without a project**:
+
+```json
+{
+  "mcpServers": {
+    "cpi-workbench": {
+      "command": "C:\\Users\\<user>\\AppData\\Local\\CPI Workbench\\cpi-workbench.exe",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+The agent then checks the scripts, mappings, schemas and flow steps it writes in the chat directly: *"We build this
+iFlow like so …; check with CPI Workbench that the scripts run and the XSLT gives the right output."* The server
+works in a **temporary project** of its own, so every tool works, also those that need files (an XSLT include,
+`platform/` data for a script, an imported iFlow). The folder is in the system's temp folder and is deleted when the
+server stops; when the client ends the server by force, as Codex does, the next start without a folder deletes it.
+What should last, the agent gives you in the chat. `project_info` says `temporary` in this case.
+
+To work with files that stay, name a folder. For several integrations, give a **workspace**: a folder that holds one
+project folder per integration (`C:\work\cpi\Orders`, `C:\work\cpi\Billing`, …), with one entry for all of them:
 
 ```json
 {
@@ -52,34 +82,116 @@ clients without a project folder name the folder the server works in. For severa
 }
 ```
 
-The server then starts without a project. `project_info` lists the workspace's folders under `projects`, and
-`open_project` opens one of them, or creates a new one with `create: true` (the layout of the app's
-*Import iFlow…* without a project). The agent works in one project at a time and never outside the workspace (hidden folders such as `.git` are
-neither listed nor opened);
-ask it, for example, *"Open the project Orders"* or *"Create a project Billing and import C:\Downloads\Billing.zip"*.
+The server then starts without an open project (no temporary one either). The run tools take inline sources at once;
+files need an open project: `project_info` lists the workspace's folders under `projects`, and `open_project` opens
+one of them, or creates a new one with `create: true` (the layout of the app's *Import iFlow…* without a project).
+The agent works in one project at a time and never outside the workspace (hidden folders such as `.git` are neither
+listed nor opened); ask it, for example, *"Open the project Orders"* or *"Create a project Billing and import C:\Downloads\Billing.zip"*.
 For a single project, give `"--project", "C:\\work\\my-cpi-project"` instead of `--workspace` (not both).
 
-**Codex** (`~/.codex/config.toml`):
+### ChatGPT desktop and Codex
+
+The ChatGPT desktop app, the Codex CLI and the Codex IDE extension share `~/.codex/config.toml` (Windows:
+`%USERPROFILE%\.codex\config.toml`). In the desktop app the same entry can be made under *Settings → MCP servers → Add
+server* (STDIO):
 
 ```toml
 [mcp_servers.cpi-workbench]
 command = 'C:\Users\<user>\AppData\Local\CPI Workbench\cpi-workbench.exe'
-args = ["mcp", "--workspace", 'C:\work\cpi']   # or "--project", 'C:\work\my-cpi-project'
+args = ["mcp", "--workspace", 'C:\work\cpi']   # or "--project", 'C:\work\my-cpi-project'; ["mcp"] alone: no project
 ```
 
-In both, replace `<user>` with your Windows user name (the folder under `C:\Users`) and the folder with yours,
-then restart the client. With the `.msi`, the executable is `C:\Program Files\CPI Workbench\cpi-workbench.exe`.
-The folder must exist; a workspace may start empty.
+Keep the single quotes: in double quotes TOML reads `\U` as an escape. ChatGPT in the browser does not read this file
+and cannot start a local server. OpenAI's [MCP page](https://learn.chatgpt.com/docs/extend/mcp) does not say whether the
+desktop app's plain chat uses these servers or only Codex.
 
-The project folder is `--project`, else `CLAUDE_PROJECT_DIR`, else the server's working directory; with
-`--workspace`, the folder `open_project` opened.
+### Hermes Agent
+
+The Hermes Desktop app, the CLI and the messaging gateway of one installation share the same configuration: `mcp_servers` in
+`config.yaml` (Windows: `%LOCALAPPDATA%\hermes\config.yaml`; macOS and Linux: `~/.hermes/config.yaml`):
+
+```yaml
+mcp_servers:
+  cpi-workbench:
+    command: '${LOCALAPPDATA}\CPI Workbench\cpi-workbench.exe'   # .msi, macOS, Linux: the path from the table
+    args: ["mcp"]   # with files: ["mcp", "--workspace", 'C:\work\cpi']
+    # trust: untrusted   # ask before every call
+```
+
+`/reload mcp` (Hermes 1.0 and later) or a new session loads it, and `hermes mcp test cpi-workbench` checks the connection. The
+tools are named `mcp__cpi_workbench__run_xslt` and so on.
+
+* Hermes runs an MCP server's tools **without asking** by default. The tools here can run any code
+  ([below](#what-the-server-can-access)); `trust: untrusted` makes Hermes ask before every call, also the reading ones.
+* The server starts **on the machine the agent runs on**, and CPI Workbench must be there. In Hermes Desktop that is the
+  machine selected for the chat: an entry for the local machine starts the installed app's server; an agent on a VPS or
+  another remote machine needs the entry, and CPI Workbench, on that machine ([below](#on-a-linux-server-vps)). It does not reach
+  the app on your computer, nor do files on your computer exist there. Hermes Cloud: not tried.
+* Hermes in WSL with the app on Windows is not tested; use Hermes' native Windows version.
+* Hermes does not show the model the server's `instructions`; the tools' own descriptions say what is needed.
+
+### Google Antigravity and Gemini CLI
+
+The Antigravity desktop app, IDE and CLI (`agy`) read `~/.gemini/config/mcp_config.json` (Windows: `.gemini\config` in your
+user folder). In the app, *Plugins → Installed → MCP Servers → Copy Config File Path* leads to it (its *Add MCP Server* dialog takes only
+remote servers); in the IDE, *… → MCP Servers → Manage MCP Servers → View raw config*:
+
+```json
+{
+  "mcpServers": {
+    "cpi-workbench": {
+      "command": "C:\\Users\\<user>\\AppData\\Local\\CPI Workbench\\cpi-workbench.exe",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+Or on the command line: `agy mcp add cpi-workbench <executable> mcp`. Antigravity asks before it runs a tool unless you allow it.
+
+**Gemini CLI**, which Google replaced with Antigravity for personal accounts in June 2026, takes the same entry in
+`~/.gemini/settings.json`. It starts MCP servers only in a folder you trust.
+
+### On a Linux server (VPS)
+
+For an agent that runs on a server, such as Hermes Agent, Claude Code or Codex on a VPS. The MCP server needs no display and
+opens no port. On Ubuntu 24.04+ or Debian 13+ (x64), install the [release's](https://github.com/jsevenheck/cpi-workbench/releases/latest)
+`.deb`:
+
+```sh
+sudo apt install --no-install-recommends ./CPI-Workbench_<version>_amd64.deb
+```
+
+It brings the engines and the Java runtime; `apt` adds the WebKitGTK libraries, which the executable links to also
+without a window (together up to 1 GB on a bare system).
+The command is `/usr/bin/cpi-workbench`, for example in Hermes' `config.yaml`:
+
+```yaml
+mcp_servers:
+  cpi-workbench:
+    command: /usr/bin/cpi-workbench
+    args: ["mcp"]
+```
+
+or `claude mcp add cpi-workbench -- cpi-workbench mcp` and `codex mcp add cpi-workbench -- cpi-workbench mcp`. Scripts run
+with the rights of the agent's user on that server, without a sandbox; a separate user or container limits what they reach.
+On ARM servers and other distributions, [build it from source](building.md#mcp-server-from-source-arm-or-other-linux).
+
+### Which folder the server uses
+
+The project folder is `--project`, else `CLAUDE_PROJECT_DIR`, else the server's working directory if it is a CPI
+Workbench project (it has `cpi-workbench.json` or a folder `iflows`, `mappings`, `schemas`, `scripts` or `platform`), else
+the temporary project; with `--workspace`, the folder `open_project` opened.
 From a repository checkout, a debug build works too (`app/src-tauri/target/debug/cpi-workbench mcp`);
 it finds the checkout's engine jars.
 
 ## Working from Claude Desktop
 
-With only CPI Workbench configured, Claude Desktop can access the project through this server;
-a separate filesystem server is not required. For example, with an
+Without a project, describe the iFlow or paste a sample message in the chat: the agent writes each step, runs it with
+the source inline, passes the result to the next step by `runId` and shows you the final sources.
+
+With a project, Claude Desktop reaches its files through this server; a separate filesystem server is not required.
+For example, with an
 iFlow and a sample message in the project: *"Here is the iFlow Order_Replication and inputs/order.xml. Write the
 mapping to the S/4 format and try it."* The agent lists the project (`project_info`), reads the input and the
 iFlow's files (`read_file`), writes the mapping and runs it (`run_xslt`) until the output is right, and shows
@@ -112,11 +224,12 @@ agent without file access of its own what the app's file tree and **Import iFlow
 | `run_xslt` | XSLT (`mappingPath` or `mapping`). `runtime: "both"` runs Saxon-HE 9.9 and 12, as the runtime comparison does. |
 | `run_groovy` | Groovy, with the Script API and the project's `platform/` mocks, and the body type (`bodyType`; `InputStream` gives Camel's `InputStreamCache`, as behind a tenant's HTTPS sender, reset after the step so the body passes on whole: [Fidelity](fidelity.md), *Stream body*; when a script run on a String body fails calling a method with that String, a diagnostic suggests `InputStream`. Without `bodyType`, a message from `messageFrom` keeps the type a script handed it on as while later steps left the body as it was, e.g. a stream through a Content Modifier with an empty body (an assumption, as for F38 in [Fidelity](fidelity.md); a Content Modifier that sets a body hands on that text), and `bodyTypeFrom` says so; such a step's result shows the class it hands on as `output.bodyType`). The runtime (1.x or 2.x) follows the script's imports unless given; `both` runs both. A custom function of a Message Mapping script takes `args` instead, as the Groovy tab's *Arguments*; the result's `mapping` holds the returned value or the output queue, and `mappingFunctions` the script's Message Mapping functions. |
 | `validate_xsd` | XSD. |
+| `derive_xsd` | XSD's **Derive from XML…**: a draft schema from sample documents (`samples`), earlier runs' output bodies (`samplesFrom`, runIds) and project files or folders (`paths`). Returns `schema`, `samples` and diagnostics; nothing is saved (`save_file` keeps it). A heuristic of CPI Workbench's own, see the [user guide](user-guide.md#xsd-and-xpath). Read-only. |
 | `evaluate_xpath` | XPath (1.0 or 3.1, with namespaces). A node of the body also says where it is (`at`: the element positions from the root, its name, an attribute's name). |
 | `run_flow_step` | Flow Steps: a Content Modifier, Filter, Router, Splitter, Gather, converter (JSON ↔ XML, XML ↔ CSV), Encoder, Decoder (Base64, GZIP, ZIP) or Message Digest step from an iFlow (`iflowStep`: name or id, with `iflow` when several iFlows share it) or from a configuration (`step`). For an iFlow step, `step.defaulted` names the choices the iFlow leaves out, which ran with the default (an assumption). A Router's result names the route `taken` and each route's status (`true`, `false`, `not evaluated` after an earlier match, `default`), explained in `statusNote`; the first true condition wins, in the iFlow's route order (an assumption, [Fidelity](fidelity.md), *Router*). |
 | `save_file` | **Save as…**: writes a file (`content`, bytes as `contentBase64`, or a run's output with `contentFrom`, binary or not) into the project, creating folders. An existing file is replaced only with `overwrite: true`. |
 | `import_iflow` | **Import iFlow**: an iFlow, Value Mapping or integration package exported from the tenant (`.zip`, any path): iFlows into `iflows/<name>/`, value mappings into `platform/value-mappings.json`; returns `kind`, the imported iFlows' steps (with `functionFound` as in `project_info`), `valueMappings`, `skipped` and `kept` (with `overwrite: true`, files of the earlier version that the export does not contain; they are not deleted). An existing folder or value mapping is replaced only with `overwrite: true`. |
-| `iflow_where_used` | **Where used**: without `query` or `kind`, the tab's overview (`uses`: the addresses, credentials, queues, key aliases and files the iFlows use, with the number of places and what their `{{parameters}}` resolve to; `iflows`: each iFlow's externalized parameters, their values and uses, those unused or without a value, and `otherValues`: other iFlows that give the same name another value; `variables`: each iFlow's headers and properties with the steps that set and read them, from Content Modifier rows, `${header.x}` / `${property.x}` references and the scripts' literal `getHeader` / `setHeader` / `getProperty` / `setProperty` calls, read as text, with `notSet` for a name read but not set in the iFlow (a Content Modifier's Delete is in `sets` with `how` *Content Modifier: Delete* and does not count as setting it; header names ignore case), and `scriptsUnread` for scripts that could not be read; `links`: each ProcessDirect address and JMS queue with the iFlows whose receiver sends there, `from`, and whose sender receives from there, `to`, and `unresolved` where a parameter has no value, an empty one or one that is itself a `{{parameter}}`, also as a part of the address; such an end is a link of its own and connects nothing). With `query` (a host, credential alias, queue, file, `{{parameter}}` or any text) and/or a `kind` (`address`, `credential`, `queue`, `key`, `file`, `parameter`): the adapters, steps and routes that use it, each with a `{{parameter}}` resolved from `parameters.prop` (`resolved`) and a Content Modifier table as its matching `rows` instead of its XML text, plus the `parameters` whose name or value contains the query and, without `kind`, the headers and properties (`variables`) whose name contains it, and `warnings` naming iFlows that could not be read and scripts not read, for which the answer is incomplete. `iflow` limits it to one iFlow; `parameters: true` returns only the parameters. A receiver adapter's hit is labelled with the step that calls it (`SOAP receiver from Call S4`). Read-only. |
+| `iflow_where_used` | **Where used**: without `query` or `kind`, the tab's overview (`uses`: the addresses, credentials, queues, key aliases and files the iFlows use, with the number of places and what their `{{parameters}}` resolve to; `iflows`: each iFlow's externalized parameters, their values and uses, those unused or without a value, and `differs` on a parameter another iFlow gives another value, with `parameterValues` listing each such name's values once, each with the iFlows that give it; `variables`: each iFlow's headers and properties with the steps that set and read them, from Content Modifier rows, `${header.x}` / `${property.x}` references, `$name` in the XPath of a Content Modifier row, a Filter or a Router condition (the header, else the property, F39) and the scripts' literal `getHeader` / `setHeader` / `getProperty` / `setProperty` calls, read as text, with `notSet` for a name read but not set in the iFlow (a Content Modifier's Delete is in `sets` with `how` *Content Modifier: Delete* and does not count as setting it; header names ignore case), and `scriptsUnread` for scripts that could not be read; `links`: each ProcessDirect address and JMS queue with the iFlows whose receiver sends there, `from`, and whose sender receives from there, `to`, and `unresolved` where a parameter has no value, an empty one or one that is itself a `{{parameter}}`, also as a part of the address; such an end is a link of its own and connects nothing). With `query` (a host, credential alias, queue, file, `{{parameter}}` or any text) and/or a `kind` (`address`, `credential`, `queue`, `key`, `file`, `parameter`): the adapters, steps and routes that use it, each with a `{{parameter}}` resolved from `parameters.prop` (`resolved`) and a Content Modifier table as its matching `rows` instead of its XML text, plus the `parameters` whose name or value contains the query and, without `kind`, the headers and properties (`variables`) whose name contains it, and `warnings` naming iFlows that could not be read and scripts not read, for which the answer is incomplete. `iflow` limits it to one iFlow; `parameters: true` returns only the parameters. A receiver adapter's hit is labelled with the step that calls it (`SOAP receiver from Call S4`). Read-only. |
 | `iflow_diagram` | **Diagram**, as text: an imported iFlow's processes (integration process, exception subprocesses, local processes), each with its elements in flow order from the start event, as the sidebar's outline lists them: a Router's routes indented (`depth`) with their name and condition, each element on a route naming it (`onRoute`: router and route), an element where branches meet listed again (`again`) without what follows it, which is listed once at its first occurrence (the result's `againNote` says so), a Process Call with the process it calls. Each element has its type as in the editor and its `settings` as written in the iFlow (a Content Modifier table as one object per row, cell id to text, as Where used shows its rows; `settings: false` leaves all settings out) (`{{parameters}}` unresolved; `project_info` and `iflow_where_used` resolve them); the `adapters` have their system, direction and settings. `iflow` picks the iFlow when there are several. Read-only; the drawing's geometry is left out. |
 | `reference` | No tab: what the simulator offers, generated from its sources. `script-api`: the Script API, Message Mapping and platform service methods; `platform`: the formats of the `platform/` files; `fidelity`: [Fidelity](fidelity.md), with `step` only that step's rows (e.g. `router`, `groovy`). |
 
@@ -176,7 +289,7 @@ lists what is verified against CPI.
 
 ## What the server can access
 
-* **Files:** only the project folder (with `--workspace`, the project `open_project` opened; it opens or
+* **Files:** only the project folder (without one, the temporary project; with `--workspace`, the project `open_project` opened; it opens or
   creates only folders directly inside the workspace, and refuses hidden folders such as `.git` and any link
   that leads outside it). Bodies, mappings, scripts and schemas are read through the
   engines, which refuse paths outside the project, as in the app ([What a run can access](user-guide.md#what-a-run-can-access)).
@@ -190,7 +303,7 @@ lists what is verified against CPI.
 * **Code:** Groovy scripts execute as ordinary Java code with your user's rights, without a sandbox;
   Camel Simple in flow steps and reflexive `java:` calls in XSLT can call methods too. An agent that can
   call `run_groovy` or `run_xslt` can run any code. The MCP annotations say so: only `project_info`,
-  `read_file`, `validate_xsd`, `evaluate_xpath`, `iflow_where_used`, `iflow_diagram` and `reference` are marked read-only and closed-world;
+  `read_file`, `validate_xsd`, `derive_xsd`, `evaluate_xpath`, `iflow_where_used`, `iflow_diagram` and `reference` are marked read-only and closed-world;
   `save_file` and `import_iflow` are marked as writing (destructive, idempotent, closed-world); `open_project` as
   not read-only but not destructive (it creates a folder at most). A client that
   uses these hints can ask before the others run.
@@ -223,7 +336,15 @@ lists what is verified against CPI.
   The server stops when its stdin closes.
 * Tested with the official TypeScript SDK 1.32.2 and Python SDK 2.3.0 clients (both negotiate
   2025-11-25) and, for 2026-07-28, with the repository's own tests (`app/src-tauri/src/mcp/tests.rs`,
-  `app/scripts/mcp-smoke.mjs`, which CI runs on the release build on Windows and macOS).
+  `app/scripts/mcp-smoke.mjs`, which CI runs on the release build on Windows and macOS and on the installed package on Linux).
+* Clients tried on 2026-12-22 with a debug build on Linux, without a model: Hermes Agent 1.0.8 (its own MCP client ran XSLT,
+  Groovy 1.x and 2.x, `derive_xsd` and the file tools in a temporary project, which was gone afterwards), Codex CLI 0.179.0
+  (14 tools, one call), Claude Code 2.1.356 and Gemini CLI 0.74.1 (connected). Antigravity CLI 1.6.2 accepted the entry; its
+  connection was not tried, since it needs a Google account. Not tried: these clients on Windows and macOS, and the
+  ChatGPT, Hermes and Antigravity desktop apps. The build from
+  source for a Linux server was made from a fresh clone and driven by Hermes' client without a display.
+* The `.deb` was installed on bare Ubuntu 24.04, 26.04 and Debian 13 systems (chroot, no Java, no display) on 2026-12-22 and passed
+  `mcp-smoke.mjs` on each.
 
 The code is in `app/src-tauri/src/mcp/`. `flow.rs` repeats the Flow Steps tab's calls
 (`app/src/lib/flowcalls.ts`); the fixtures in `testdata/flow-parity` hold the calls both must make for a

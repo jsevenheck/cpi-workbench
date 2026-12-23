@@ -169,7 +169,7 @@ fn legacy_handshake_negotiates_the_version() {
     assert_eq!(by_id(&msgs, 3)["result"], json!({}));
     let list = &by_id(&msgs, 4)["result"];
     assert!(list.get("resultType").is_none() && list.get("ttlMs").is_none(), "legacy results stay legacy: {list}");
-    assert_eq!(list["tools"].as_array().unwrap().len(), 13);
+    assert_eq!(list["tools"].as_array().unwrap().len(), 14);
 }
 
 #[test]
@@ -242,12 +242,14 @@ fn protocol_errors() {
 fn tool_definitions_follow_the_spec() {
     let tools = tools::definitions();
     let names: Vec<&str> = tools.iter().map(|t| t["name"].as_str().unwrap()).collect();
-    assert_eq!(names, ["project_info", "open_project", "read_file", "run_xslt", "run_groovy", "validate_xsd", "evaluate_xpath", "run_flow_step",
+    assert_eq!(names, ["project_info", "open_project", "read_file", "run_xslt", "run_groovy", "validate_xsd", "derive_xsd", "evaluate_xpath", "run_flow_step",
         "save_file", "import_iflow", "iflow_where_used", "iflow_diagram", "reference"]);
+    // Hermes Agent does not show the model the server's instructions: the first tool must say that no project is needed.
+    assert!(tools[0]["description"].as_str().unwrap().contains("needs no project"));
     // Only tools that cannot run code are read-only: XSLT's java: calls and Groovy can (JavaExtensions).
     let read_only: Vec<&str> = tools.iter().filter(|t| t["annotations"]["readOnlyHint"] == true)
         .map(|t| t["name"].as_str().unwrap()).collect();
-    assert_eq!(read_only, ["project_info", "read_file", "validate_xsd", "evaluate_xpath", "iflow_where_used", "iflow_diagram", "reference"]);
+    assert_eq!(read_only, ["project_info", "read_file", "validate_xsd", "derive_xsd", "evaluate_xpath", "iflow_where_used", "iflow_diagram", "reference"]);
     // Writing tools say so, so that a client can ask before they run; tools that run code keep the defaults.
     for name in ["save_file", "import_iflow"] {
         let a = &tools.iter().find(|t| t["name"] == name).unwrap()["annotations"];
@@ -734,6 +736,8 @@ fn where_used_searches_the_imported_iflows() {
     let dir = project("whereused");
     let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     copy_dir(&repo.join("engine/core/src/test/resources/iflow-index/iflows"), &dir.join("iflows"));
+    // Another iFlow gives SftpHost another value: the values come once per name, not per parameter.
+    std::fs::write(dir.join("iflows/Outbound_Orders/src/main/resources/parameters.prop"), "SftpHost=other.example.com\n").unwrap();
     let server = Server::new(engines.clone(), Some(dir.clone()));
     let c = Call(&server);
 
@@ -752,6 +756,10 @@ fn where_used_searches_the_imported_iflows() {
     let host = p["iflows"][0]["parameters"].as_array().unwrap().iter().find(|x| x["name"] == "SftpHost").unwrap().clone();
     assert_eq!(host["description"], "Partner SFTP server", "{host}");
     assert_eq!(host["required"], true);
+    assert_eq!(host["differs"], true, "{host}");
+    assert_eq!(p["parameterValues"], json!([{ "name": "SftpHost", "values": [
+        { "value": "other.example.com", "iflows": ["Outbound_Orders"] },
+        { "value": "sftp.partner.example.com:22", "iflows": ["Inbound_Files"] }] }]), "{p}");
 
     assert!(c.err("iflow_where_used", json!({ "parameters": true, "query": "x" })).contains("parameters lists"));
     assert!(c.err("iflow_diagram", json!({})).contains("several iFlows"));
@@ -818,6 +826,82 @@ fn the_server_takes_a_project_or_a_workspace() {
     assert!(args(&["--project", &d, "--workspace", &d]).unwrap_err().contains("not both"));
     assert!(args(&["--workspace"]).unwrap_err().contains("needs a folder"));
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Without a folder: the working directory only when it is a project, else a temporary one of the server's own.
+#[test]
+fn without_a_folder_the_project_is_temporary() {
+    let parent = std::env::temp_dir().join(format!("cpiwb-mcp-tmp-{}", std::process::id()));
+    std::fs::create_dir(&parent).unwrap();
+    let (cwd, _lock) = temporary_project(&parent).unwrap();
+    std::fs::write(cwd.join("notes.txt"), "x").unwrap();
+    assert_eq!(folder_from(&cwd), Folder::Temporary);
+    assert_eq!(folder_from(&cwd.join("gone")), Folder::Temporary);
+    std::fs::create_dir(cwd.join("mappings")).unwrap();
+    assert_eq!(folder_from(&cwd), Folder::Project(cwd.clone()));
+    // A killed server's folder goes at the next start; one in use, and one that is not known to be a server's, stay.
+    let (killed, lock) = temporary_project(&parent).unwrap();
+    assert_ne!(cwd, killed, "each session its own");
+    std::fs::write(killed.join("order.xml"), "<a/>").unwrap();
+    drop(lock);
+    let other = parent.join(format!("{TEMPORARY_PREFIX}other"));
+    std::fs::create_dir(&other).unwrap();
+    delete_abandoned(&parent);
+    assert!(!killed.exists() && !killed.with_extension("lock").exists());
+    assert!(cwd.join("notes.txt").is_file() && cwd.with_extension("lock").is_file() && other.is_dir());
+    std::fs::remove_dir_all(&parent).unwrap();
+}
+
+/// What an agent does in Claude Desktop without any folder: run inline sources, and save what a step reads.
+#[test]
+fn every_kind_of_tool_works_without_a_project() {
+    let Some(engines) = engines() else { return };
+    let (dir, _lock) = temporary_project(&std::env::temp_dir()).unwrap();
+    let server = Server::in_temporary(engines.clone(), dir.clone());
+    let c = Call(&server);
+    let info = c.ok("project_info", json!({}));
+    assert!(info["temporary"].as_str().unwrap().contains("deleted when the server stops"), "{info}");
+    assert_eq!(info["files"], json!([]), "{info}");
+    // An XSLT with an include, a script with a value mapping, and the imported iFlow.
+    let saved = c.ok("save_file", json!({ "path": "mappings/common.xsl", "content": "<xsl:stylesheet version='2.0' \
+        xmlns:xsl='http://www.w3.org/1999/XSL/Transform'><xsl:template name='t'><b>S4</b></xsl:template></xsl:stylesheet>" }));
+    assert!(saved["temporary"].is_string(), "{saved}");
+    let x = c.ok("run_xslt", json!({ "body": "<a/>", "mapping": "<xsl:stylesheet version='2.0' \
+        xmlns:xsl='http://www.w3.org/1999/XSL/Transform'><xsl:include href='mappings/common.xsl'/>\
+        <xsl:template match='/'><xsl:call-template name='t'/></xsl:template></xsl:stylesheet>" }));
+    assert!(x["output"]["body"].as_str().is_some_and(|b| b.contains("<b>S4</b>")), "{x}");
+    assert!(x.get("temporary").is_none(), "only where files matter: {x}");
+    c.ok("save_file", json!({ "path": "platform/value-mappings.json", "content": "[{\"sourceAgency\":\"S\",\
+        \"sourceIdentifier\":\"P\",\"sourceValue\":\"1\",\"targetAgency\":\"T\",\"targetIdentifier\":\"W\",\"targetValue\":\"A\"}]" }));
+    let g = c.ok("run_groovy", json!({ "messageFrom": x["runId"], "script": "import com.sap.it.api.ITApiFactory\n\
+        import com.sap.it.api.mapping.ValueMappingApi\n\
+        def processData(m) { m.setBody(ITApiFactory.getApi(ValueMappingApi.class, null).getMappedValue('S', 'P', '1', 'T', 'W')); m }" }));
+    assert_eq!(g["output"]["body"], "A", "{g}");
+    engines.shutdown();
+    std::fs::remove_dir_all(&dir).unwrap();
+    std::fs::remove_file(dir.with_extension("lock")).unwrap();
+}
+
+/// A workspace without an open project: inline sources run too; only a project's files need one.
+#[test]
+fn inline_sources_run_in_a_workspace_without_an_open_project() {
+    let Some(engines) = engines() else { return };
+    let (dir, _lock) = temporary_project(&std::env::temp_dir()).unwrap();
+    let server = Server::in_workspace(engines.clone(), dir.clone());
+    let c = Call(&server);
+    assert_eq!(c.ok("run_groovy", json!({ "body": "a", "script": "def processData(m) { m.setBody('ok'); m }" }))["output"]["body"], "ok");
+    let x = c.ok("run_xslt", json!({ "body": "<a/>", "mapping": "<xsl:stylesheet version='2.0' \
+        xmlns:xsl='http://www.w3.org/1999/XSL/Transform'><xsl:template match='/'><b/></xsl:template></xsl:stylesheet>" }));
+    assert_eq!(x["ok"], true, "{x}");
+    let d = c.ok("derive_xsd", json!({ "samplesFrom": x["runId"] }));
+    assert_eq!(c.ok("validate_xsd", json!({ "messageFrom": x["runId"], "schema": d["schema"] }))["valid"], true, "{d}");
+    assert_eq!(c.ok("evaluate_xpath", json!({ "body": "<a>1</a>", "expression": "/a" }))["count"], 1);
+    let f = c.ok("run_flow_step", json!({ "body": "<a>1</a>", "step": { "type": "filter", "config": { "expression": "/a/text()" } } }));
+    assert_eq!(f["ok"], true, "{f}");
+    assert!(c.err("save_file", json!({ "path": "a.xml", "content": "x" })).contains("open_project opens"));
+    engines.shutdown();
+    std::fs::remove_dir_all(&dir).unwrap();
+    std::fs::remove_file(dir.with_extension("lock")).unwrap();
 }
 
 /// open_project opens folders directly inside the workspace only; checked before any engine runs.
@@ -1109,6 +1193,12 @@ fn runs_chain_by_id() {
         <xs:element name='Order'><xs:complexType><xs:sequence><xs:element name='Item' type='xs:string' maxOccurs='unbounded'/>\
         </xs:sequence><xs:attribute name='id'/></xs:complexType></xs:element></xs:schema>" }));
     assert_eq!(v["valid"], true, "{v}");
+    // A draft schema from the XSLT's output and a body given here.
+    let d = c.ok("derive_xsd", json!({ "samplesFrom": r1, "samples": ["<Order><Item>a</Item><Note/></Order>"] }));
+    let draft = d["schema"].as_str().unwrap_or_else(|| panic!("no schema: {d}"));
+    assert!(draft.contains("<xs:element name=\"Note\" minOccurs=\"0\" type=\"xs:string\"/>"), "{draft}");
+    assert_eq!(d["samples"], 2, "{d}");
+    assert!(c.err("derive_xsd", json!({})).contains("Give samples"));
     let r2 = id(&v);
     // Content Modifier on it: XPath from the body, the header from the XSLT run still there, one property given here.
     let cm = c.ok("run_flow_step", json!({ "messageFrom": r2, "properties": { "Channel": "WEB" },

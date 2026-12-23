@@ -191,6 +191,12 @@ targetHeader}; the result has header {name, value}, the canonical text and the o
     ]);
     message_properties(&mut step, true);
 
+    let derive = obj(vec![
+        ("samples", json!({ "type": "array", "items": { "type": "string" }, "description": "Sample XML documents (bodies)." })),
+        ("samplesFrom", json!({ "anyOf": [{ "type": "string" }, { "type": "array", "items": { "type": "string" } }],
+            "description": "The runId (or runId/part) of earlier runs whose output bodies are samples, e.g. an XSLT's result or a splitter's messages." })),
+        ("paths", json!({ "type": "array", "items": { "type": "string" }, "description": "Project files, or folders whose .xml files (not subfolders) are samples." })),
+    ]);
     let path = |what: &str| json!({ "type": "string", "description": what });
     let read = obj(vec![
         ("path", path("Project-relative file, as project_info lists it (e.g. iflows/Order/src/main/resources/script/check.groovy). Use path or runId.")),
@@ -217,7 +223,7 @@ schemas/*.xsd, inputs/*.xml|json|csv, platform/*.json. Folders are created.")),
         ("query", json!({ "type": "string", "description": "A value to find (a host, credential alias, queue, file, {{parameter}} or any text; ignoring case), or a property key (address) to list it everywhere." })),
         ("kind", json!({ "type": "string", "enum": ["address", "credential", "queue", "key", "file", "parameter"], "description": "Only properties that hold this, where the key says so (address, credential, queue, key: a keystore alias), the files steps use, or values with {{parameters}}." })),
         ("iflow", json!({ "type": "string", "description": "Only this iFlow (its folder under iflows/, as project_info lists it)." })),
-        ("parameters", json!({ "type": "boolean", "default": false, "description": "Only each iFlow's externalized parameters with their values from parameters.prop, where they are used, which are unused or have no value, and the other iFlows that give the same name another value (otherValues)." })),
+        ("parameters", json!({ "type": "boolean", "default": false, "description": "Only each iFlow's externalized parameters with their values from parameters.prop, where they are used, which are unused or have no value, and parameters that iFlows give different values (differs; parameterValues lists each such name's values once with their iFlows)." })),
     ]);
     let open = obj(vec![
         ("name", json!({ "type": "string", "description": "A folder directly inside the workspace, as project_info lists it under projects (one folder name, no path; hidden folders such as .git are refused)." })),
@@ -243,7 +249,8 @@ CPI, per step type, and what is not." })),
              (functionFound: false when its script does not declare the function). iflow_diagram shows the order of the \
              steps. With several iFlows (a package), iflows lists each iFlow's steps by name and type, without \
              configuration, and the iFlows' files are left out: give iflow for one iFlow's steps and files. With a workspace, also its project folders \
-             (projects). Call this first.",
+             (projects). Call this first to work with files. Code written in the chat needs no project: give the run tools its \
+             source and a sample message inline, and pass a run's runId to the next step as messageFrom.",
             obj(vec![("iflow", json!({ "type": "string", "description": "Only this iFlow (its folder under iflows/, as listed in iflows or with each step): its steps with configuration and functionFound, and only its own files plus the script collection files its steps use (the project's other files come without iflow), and its sender adapters (senders). The steps are in the order the export lists them; iflow_diagram gives the flow order." }))]),
             &[], Effect::ReadOnly),
         tool("open_project", "Open or create a project in the workspace",
@@ -274,6 +281,13 @@ CPI, per step type, and what is not." })),
         tool("validate_xsd", "Validate XML against an XSD",
             "Validates the body against an XML schema (XSD 1.0, the JDK's validator), as a stand-in for CPI's XML Validator, whose validator is not verified (reference fidelity). Returns valid and the errors with lines.",
             xsd, &[], Effect::ReadOnly),
+        tool("derive_xsd", "Derive a draft XSD from sample XML",
+            "Derives a draft XML schema (XSD 1.0) from one or more sample documents, with a heuristic of CPI Workbench's \
+             own (not CPI behaviour): an element is optional or repeatable only as the samples show, types are guessed \
+             from the values (00123 stays a string), child order becomes a sequence unless the samples disagree, one \
+             namespace per schema. Returns the schema and diagnostics; it is checked against every sample. Nothing is \
+             saved: save_file keeps it.",
+            derive, &[], Effect::ReadOnly),
         tool("evaluate_xpath", "Evaluate an XPath",
             "Evaluates an XPath on the body, like the XPath tab. Returns the value or the selected nodes.",
             xpath, &["expression"], Effect::ReadOnly),
@@ -303,7 +317,7 @@ CPI, per step type, and what is not." })),
             "The Where used tab for the iFlows under iflows/ (read-only, nothing connects to a tenant). Without query or \
              kind: an overview of the addresses, credentials, queues, key aliases and files they use, with the number of \
              places and what {{parameters}} resolve to, each iFlow's externalized parameters, its headers and properties \
-             (variables: where Content Modifier rows, ${header.x} / ${property.x} references and its scripts' literal \
+             (variables: where Content Modifier rows, ${header.x} / ${property.x} references, $name in the XPath of a Content Modifier row, Filter or Router (the header, else the property) and its scripts' literal \
              getHeader / setHeader / getProperty / setProperty calls set or read each name; notSet: read, but no step of \
              the iFlow sets it, so it comes from outside it; scripts are read as text, so names built at run time are \
              missing) and the links between iFlows (links: each ProcessDirect address and JMS queue, parameters resolved, \
@@ -379,6 +393,10 @@ pub fn call(server: &Server, name: &str, args: &Args) -> Result<Value, String> {
     if args.get("brief").and_then(Value::as_bool) == Some(true) {
         runs::brief(&mut result, args.get(RESOLVED_INPUT).unwrap_or(&Value::Null));
     }
+    if server.is_temporary() && matches!(name, "project_info" | "save_file" | "import_iflow") {
+        result["temporary"] = json!("The server was given no folder, so this project is temporary: every tool works in it, \
+            but its files are deleted when the server stops. Give the user the final sources in the chat.");
+    }
     Ok(result)
 }
 
@@ -422,6 +440,7 @@ fn dispatch(server: &Server, name: &str, args: &Args) -> Result<Value, String> {
         "run_xslt" => run_xslt(server, args),
         "run_groovy" => run_groovy(server, args),
         "validate_xsd" => validate_xsd(server, args),
+        "derive_xsd" => derive_xsd(server, args),
         "evaluate_xpath" => evaluate_xpath(server, args),
         "run_flow_step" => flow::run(server, args),
         "read_file" => files::read_file(server, args),
@@ -772,8 +791,14 @@ fn where_used(server: &Server, args: &Args) -> Result<Value, String> {
     let variables = |index: &[Value]| -> Vec<Value> { index.iter().filter(|i| !i["variables"].as_array().is_none_or(Vec::is_empty)
         || !i["scriptsUnread"].as_array().is_none_or(Vec::is_empty))
         .map(|i| json!({ "iflow": i["iflow"], "name": i["name"], "variables": i["variables"], "scriptsUnread": i["scriptsUnread"] })).collect() };
+    // Each differing name's values once (not per parameter), for the names the shown parameters have.
+    let parameter_values = |index: &[Value]| -> Vec<Value> {
+        let names: std::collections::HashSet<&str> = index.iter().flat_map(|i| whereused::list(&i["parameters"]))
+            .filter(|p| p["differs"] == true).filter_map(|p| p["name"].as_str()).collect();
+        whereused::list(&all["parameterValues"]).iter().filter(|g| g["name"].as_str().is_some_and(|n| names.contains(n))).cloned().collect()
+    };
     if only_parameters {
-        return Ok(json!({ "iflows": parameters(&index) }));
+        return Ok(json!({ "iflows": parameters(&index), "parameterValues": parameter_values(&index) }));
     }
     let query = str_arg(args, "query").unwrap_or_default().trim();
     let kind = str_arg(args, "kind");
@@ -781,8 +806,8 @@ fn where_used(server: &Server, args: &Args) -> Result<Value, String> {
         // The links of the shown iFlows: ProcessDirect addresses and JMS queues with the iFlows at both ends.
         let links: Vec<Value> = all["links"].as_array().cloned().unwrap_or_default().into_iter().filter(|l| iflow.is_none_or(|f|
             ["from", "to"].iter().any(|side| l[side].as_array().is_some_and(|ends| ends.iter().any(|e| e["iflow"] == f))))).collect();
-        return Ok(json!({ "uses": whereused::inventory(&index), "iflows": parameters(&index), "variables": variables(&index),
-            "links": links }));
+        return Ok(json!({ "uses": whereused::inventory(&index), "iflows": parameters(&index),
+            "parameterValues": parameter_values(&index), "variables": variables(&index), "links": links }));
     }
     let mut params = json!({ "query": query });
     for key in ["kind", "iflow"] {
@@ -813,7 +838,9 @@ fn where_used(server: &Server, args: &Args) -> Result<Value, String> {
     }
     // Parameters by name or value, unless the kind asks for another kind of setting (as the tab does).
     if kind.is_none_or(|k| k == "parameter") {
-        r["parameters"] = json!(parameters(&whereused::matching_parameters(&index, query)));
+        let matching = whereused::matching_parameters(&index, query);
+        r["parameters"] = json!(parameters(&matching));
+        r["parameterValues"] = json!(parameter_values(&matching));
     }
     // Headers and properties by name, also those only scripts use (as the tab does).
     if kind.is_none() {
@@ -919,6 +946,26 @@ fn validate_xsd(server: &Server, args: &Args) -> Result<Value, String> {
     let m = message(server, args)?;
     let params = json!({ "schema": source(args, "schema", "schemaPath", "schema.xsd")?, "input": flow::body_only(&m) });
     engine_call(server, str_arg(args, "runtime").unwrap_or(xml_runtime(server)), "xsd.validate", params)
+}
+
+fn derive_xsd(server: &Server, args: &Args) -> Result<Value, String> {
+    let mut samples: Vec<Value> = args.get("samples").and_then(Value::as_array).cloned().unwrap_or_default();
+    if let Some(refs) = args.get("samplesFrom") {
+        for m in message_refs(server, refs).map_err(|e| e.replace("messagesFrom", "samplesFrom"))? {
+            if m.body_base64.is_some() {
+                return Err("A sample from samplesFrom is no text (a binary body).".into());
+            }
+            samples.push(json!(m.body));
+        }
+    }
+    let paths = args.get("paths").cloned().unwrap_or(json!([]));
+    if samples.is_empty() && paths.as_array().is_none_or(Vec::is_empty) {
+        return Err("Give samples, samplesFrom or paths.".into());
+    }
+    if !paths.as_array().is_none_or(Vec::is_empty) {
+        require_project(server)?;
+    }
+    engine_call(server, xml_runtime(server), "xsd.infer", json!({ "samples": samples, "paths": paths }))
 }
 
 fn evaluate_xpath(server: &Server, args: &Args) -> Result<Value, String> {

@@ -30,8 +30,16 @@ export interface Parameter {
   uses: ParameterUse[];
   unused: boolean;
   unresolved: boolean;
-  /** Other iFlows that give this name another value (a hint, not an error). */
-  otherValues?: { iflow: string; value: string }[];
+  /** Another iFlow gives this name another value (a hint, not an error): the values are in the index's parameterValues. */
+  differs?: boolean;
+}
+
+/** A parameter name that iFlows give different values: each value once, with the iFlows that give it. */
+export interface ParameterValues { name: string; values: { value: string; iflows: string[] }[] }
+
+/** The values other than `own` that iFlows give the parameter `name`. */
+export function otherValues(groups: ParameterValues[], name: string, own: string | null): { value: string; iflows: string[] }[] {
+  return groups.find((g) => g.name === name)?.values.filter((v) => v.value !== own) ?? [];
 }
 
 /** A step that sets or reads a header or property, and how (a Content Modifier row, a condition, a script call). */

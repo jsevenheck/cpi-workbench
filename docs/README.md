@@ -9,7 +9,7 @@ read its tagged documentation and [changelog](../CHANGELOG.md).
 | [Installing](install.md) | install the desktop app or the command-line jars from a release |
 | [User guide](user-guide.md) | use the desktop app, the command line or the browser mode |
 | [Debugging Groovy](debugging.md) | stop a Groovy script at a breakpoint with jdb, IntelliJ or VS Code |
-| [MCP server](mcp.md) | let a coding agent (e.g. Claude Code) use the app's tabs on the simulator |
+| [MCP server](mcp.md) | let a coding agent (Claude, ChatGPT / Codex, Hermes Agent, Antigravity / Gemini) use the app's tabs on the simulator |
 | [Project files and platform data](project-files.md) | know the project layout, header types, script libraries, and mock Secure Store, Partner Directory, Keystore, number ranges |
 | [Fidelity](fidelity.md) | know what behaves like CPI, what does not, and what is not verified yet |
 | [Implementation status](status.md) | see what is available, how it is checked and which gaps remain |

@@ -21,7 +21,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-26]
+        # Intel for the jars only: GitHub is short of Apple Silicon runners, and every other job waits for this one.
+        os: [ubuntu-latest, windows-latest, macos-26-intel]
     runs-on: ${{ matrix.os }}
     defaults:
       run: { shell: bash }
@@ -60,10 +61,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # macos-26 is Apple Silicon (Intel runners are no longer reliably available).
-        # No Linux installers since 2026-11-11: the desktop app is built for Windows and macOS only.
-        # The engine jars, which run on Linux too, come from the engine-tests job.
-        os: [windows-latest, macos-26]
+        # macos-26 is Apple Silicon, as the .dmg is; native-image cannot cross-compile it on an Intel runner.
+        # ubuntu-24.04 on purpose, not ubuntu-latest: Linux binaries need at least the glibc they were built
+        # against, so the package built there installs on 24.04, 26.04 and Debian 13.
+        os: [windows-latest, macos-26, ubuntu-24.04]
     runs-on: ${{ matrix.os }}
     env:
       # Without it, clang targets the runner's macOS version and the app would not start on older
@@ -114,6 +115,14 @@ jobs:
         with: { node-version: "22", cache: npm, cache-dependency-path: app/package-lock.json }
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master, 2026-11-11
         with: { toolchain: stable }
+      # apt retries a failed download and gives up on a stalled one; the step stops after 20 minutes instead of
+      # holding the runner for hours (on 2026-11-11 the Ubuntu mirrors were unreachable and it hung 90 minutes).
+      - name: Linux build dependencies
+        if: runner.os == 'Linux'
+        timeout-minutes: 20
+        run: |
+          printf 'Acquire::Retries "5";\nAcquire::http::Timeout "30";\nAcquire::https::Timeout "30";\n' | sudo tee /etc/apt/apt.conf.d/80-retries
+          sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev
       - name: Install UI dependencies
         working-directory: app
         run: npm ci
@@ -143,11 +152,20 @@ jobs:
         env:
           CPIWB_JRE_DIR: ${{ runner.temp }}/jre
         run: |
-          npx tauri build
+          npx tauri build ${{ runner.os == 'Linux' && '--bundles deb' || '' }}
       # The release executable as an MCP client starts it (piped stdio; a GUI-subsystem program on Windows).
       - name: MCP server from the release build
+        if: runner.os != 'Linux'
         working-directory: app
         run: node scripts/mcp-smoke.mjs src-tauri/target/release/cpi-workbench${{ runner.os == 'Windows' && '.exe' || '' }} ../testdata/regression-project
+      # On Linux the installed package, without a display, as an agent on a server starts it.
+      - name: MCP server from the installed package
+        if: runner.os == 'Linux'
+        working-directory: app
+        timeout-minutes: 20
+        run: |
+          sudo apt-get install -y ./src-tauri/target/release/bundle/deb/*.deb
+          env -u DISPLAY -u JAVA_HOME node scripts/mcp-smoke.mjs /usr/bin/cpi-workbench ../testdata/regression-project
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: cpi-workbench-${{ matrix.os }}
@@ -155,6 +173,7 @@ jobs:
             app/src-tauri/target/release/bundle/**/*.msi
             app/src-tauri/target/release/bundle/**/*.exe
             app/src-tauri/target/release/bundle/**/*.dmg
+            app/src-tauri/target/release/bundle/**/*.deb
           if-no-files-found: warn
           # Branch builds are for a quick test; a release keeps its installers as release assets too.
           retention-days: ${{ startsWith(github.ref, 'refs/tags/v') && 90 || 3 }}
@@ -229,7 +248,7 @@ jobs:
         run: |
           mkdir assets
           # Spaces become dashes: "CPI Workbench_0.1.0_x64-setup.exe" -> "CPI-Workbench_0.1.0_x64-setup.exe".
-          find downloaded/cpi-workbench-* -type f \( -name '*.msi' -o -name '*.exe' -o -name '*.dmg' \) \
+          find downloaded/cpi-workbench-* -type f \( -name '*.msi' -o -name '*.exe' -o -name '*.dmg' -o -name '*.deb' \) \
             -exec sh -c 'cp "$1" "assets/$(basename "$1" | tr " " "-")"' _ {} \;
           for jar in downloaded/engine-jars/*/target/*.jar; do
             name="$(basename "$jar" .jar)"
@@ -237,7 +256,7 @@ jobs:
           done
           (cd assets && sha256sum * > SHA256SUMS.txt)
           ls -la assets
-          for kind in msi exe dmg jar; do
+          for kind in msi exe dmg deb jar; do
             ls assets/*."$kind" >/dev/null 2>&1 || { echo "::error::no .$kind file to release"; exit 1; }
           done
       - name: Release notes
@@ -257,6 +276,7 @@ jobs:
             echo "|---|---|"
             echo "| Windows 10/11 (x64) | \`CPI-Workbench_${VERSION}_x64-setup.exe\` (per user, no admin rights) or the \`.msi\` |"
             echo "| macOS 11+ (Apple Silicon) | \`CPI-Workbench_${VERSION}_aarch64.dmg\` |"
+            echo "| Ubuntu 24.04+, Debian 13+ (x64) | \`CPI-Workbench_${VERSION}_amd64.deb\` |"
             echo "| Command line, any OS with Java 17+ | \`cpiwb-*-${VERSION}.jar\` |"
             echo
             echo "The installers are not code-signed yet, so Windows and macOS warn on the first start."

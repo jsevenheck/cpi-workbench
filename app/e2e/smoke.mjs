@@ -354,6 +354,36 @@ await page.locator('.tree .file', { hasText: 'invalid-salesorder/case.json' }).c
 await page.locator('.verdict', { hasText: 'Invalid' }).waitFor({ timeout: 10000 });
 if (!(await page.locator('.result').innerText()).includes('Item')) fail('xsd case diagnostics lack Item');
 
+// 6c) A draft schema derived from the case's document opens unsaved.
+await page.getByRole('button', { name: 'Derive from XML…' }).click();
+await page.getByRole('dialog').getByRole('button', { name: 'OK' }).click();
+await page.locator('.verdict', { hasText: 'Draft from 1 sample' }).waitFor({ timeout: 10000 })
+  .catch(() => fail('no derived draft'));
+if (!(await page.locator('h2', { hasText: 'schema.xsd (unsaved)' }).count())) fail('the draft is not an unsaved schema');
+
+// 6c-) A schema edited while a draft is under way is not lost: the app asks, and Cancel keeps the edit.
+let releaseDraft;
+const draftHeld = new Promise((resolve) => { releaseDraft = resolve; });
+const holdDraft = async (route) => {
+  if (route.request().postData()?.includes('"xsd.infer"')) await draftHeld;
+  await route.continue().catch(() => {});
+};
+await page.route('**/rpc', holdDraft);
+await page.getByRole('button', { name: 'Derive from XML…' }).click();
+await page.getByRole('dialog').getByRole('button', { name: 'OK' }).click();
+const discardDraft = page.getByRole('dialog').filter({ hasText: 'Discard the unsaved changes' });
+await discardDraft.getByRole('button', { name: 'OK' }).click(); // the first draft is unsaved
+await discardDraft.waitFor({ state: 'hidden' });
+await page.locator('.body.schema .view-lines').click();
+await page.keyboard.press('Control+Home');
+await page.keyboard.type('<!-- mine -->');
+releaseDraft();
+await discardDraft.getByRole('button', { name: 'Cancel' }).click({ timeout: 10000 }).catch(() => fail('a late draft replaced the edited schema without asking'));
+if (!(await page.locator('.body.schema .view-lines').innerText()).includes('mine')) fail('the edit made during the derivation is gone');
+await page.unroute('**/rpc', holdDraft);
+await page.locator('.body.schema').locator('xpath=..').getByRole('button', { name: 'Close file' }).click();
+await discardDraft.getByRole('button', { name: 'OK' }).click();
+
 // 6b) File tree context menu: copy, rename and delete a file.
 const menuOn = async (name) => {
   await page.locator('.tree .file', { hasText: name }).first().click({ button: 'right' });

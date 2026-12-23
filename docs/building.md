@@ -7,7 +7,7 @@
 * A JDK 21 with jmods for the Groovy runtime (`engine/groovy/build-jre.sh`).
 * Node 22.18+ and Rust (stable).
 * On Linux, the WebKitGTK 4.1 development packages (`libwebkit2gtk-4.1-dev`, `libgtk-3-dev`,
-  `libayatana-appindicator3-dev`, `librsvg2-dev` on Ubuntu). CI no longer builds the desktop app on Linux.
+  `libayatana-appindicator3-dev`, `librsvg2-dev` on Ubuntu).
 
 ## Commands
 
@@ -57,6 +57,18 @@ cd app && npx tauri dev --config '{"bundle":{"externalBin":null,"resources":null
 
 Installers still need the staged sidecars.
 
+## MCP server from source (ARM or other Linux)
+
+Without GraalVM and an installer, for a server the `.deb` does not cover. The debug build runs the checkout's engine
+jars with the `java` on the `PATH`, so keep the checkout:
+
+```sh
+mvn -f engine/pom.xml package -DskipTests
+npm --prefix app ci && npm --prefix app run build
+TAURI_CONFIG='{"bundle":{"externalBin":null,"resources":null}}' cargo build --manifest-path app/src-tauri/Cargo.toml
+app/src-tauri/target/debug/cpi-workbench mcp     # the command for the agent, as an absolute path
+```
+
 ## End-to-end tests (browser mode)
 
 Install Playwright locally (CI uses the same temporary dependency). Run the following shell commands
@@ -96,12 +108,18 @@ one. These browser-warning checks are not yet part of the committed e2e scripts.
   [Regression test cases](test-cases.md); *Init* creates no `tests/` folder, so a new case's folder is made by hand),
 * runs the browser e2e tests,
 * runs the shell tests against the native engines and the trimmed JRE, then builds the bundles,
-* starts the release executable as an MCP server (`app/scripts/mcp-smoke.mjs`), as a client would.
+* starts the release executable as an MCP server (`app/scripts/mcp-smoke.mjs`), as a client would; on Linux the one from the
+  installed package, without a display.
 
 Pushes to `main`, tags `v*`, pull requests to `main` and manual runs (*Run workflow*,
 `workflow_dispatch`) run the engine tests on Linux, Windows and macOS, the browser e2e on Windows, and the
-desktop builds on Windows (.msi/.exe) and macOS (Apple Silicon, .dmg). There are no Linux installers.
-The macOS runner is `macos-26`; `MACOSX_DEPLOYMENT_TARGET=11.0` (for native-image as the linker option
+desktop builds on Windows (.msi/.exe), macOS (Apple Silicon, .dmg) and Linux (x64, .deb). The Linux job runs on `ubuntu-24.04`,
+not `ubuntu-latest`: a binary needs at least the glibc it was built against, so a package from a newer release would not start on
+24.04. If the Ubuntu mirrors are down, its `apt` steps stop after 20 minutes; re-run the job later (a release waits for it).
+The macOS engine tests run the jars on `macos-26-intel`, because GitHub is short of Apple Silicon runners (as of December 2026)
+and all other jobs wait for the engine tests. A job that ends as cancelled after 15 minutes without a step ("not acquired by
+Runner") got no runner; re-run the failed jobs.
+The macOS installer is built on `macos-26` (Apple Silicon); `MACOSX_DEPLOYMENT_TARGET=11.0` (for native-image as the linker option
 `-mmacosx-version-min`) keeps the app and the native engines starting on
 macOS 11 (the app's `minimumSystemVersion`), and a CI step checks that.
 

@@ -19,7 +19,7 @@ import java.util.Map;
 /** RPC dispatcher of the native XML engine (XSLT, XSD, XPath, project files, test runner). */
 public final class XmlEngine implements RpcHandler {
 
-    public static final String VERSION = "0.9.0";
+    public static final String VERSION = "0.10.0";
 
     static {
         io.cpiwb.core.TenantDefaults.apply();
@@ -48,7 +48,7 @@ public final class XmlEngine implements RpcHandler {
                 .with("java", System.getProperty("java.vm.name") + " " + System.getProperty("java.version"))
                 .with("nativeImage", System.getProperty("org.graalvm.nativeimage.imagecode") != null)
                 .with("types", TypedValue.TYPES)
-                .with("methods", List.of("engine.info", "xslt.run", "xslt.preview", "xsd.validate", "xpath.eval", "split.run", "filter.run", "gather.run", "convert.run", "encode.run", "decode.run", "digest.run", "xml.format",
+                .with("methods", List.of("engine.info", "xslt.run", "xslt.preview", "xsd.validate", "xsd.infer", "xpath.eval", "split.run", "filter.run", "gather.run", "convert.run", "encode.run", "decode.run", "digest.run", "xml.format",
                         "project.open", "project.close", "project.list", "file.read", "file.write", "file.delete", "iflow.import", "iflow.steps", "iflow.models", "iflow.index", "iflow.search", "tests.run"));
     }
 
@@ -69,6 +69,8 @@ public final class XmlEngine implements RpcHandler {
                 return previewStep().run(withProjectRoot(params, files.root()));
             case "xsd.validate":
                 return xsd.run(withProjectRoot(params, files.root()));
+            case "xsd.infer":
+                return inferXsd(params, files);
             case "xpath.eval":
                 return xpath.run(withProjectRoot(params, files.root()));
             case "split.run":
@@ -114,6 +116,45 @@ public final class XmlEngine implements RpcHandler {
             default:
                 throw new IllegalArgumentException("Unknown method '" + method + "'");
         }
+    }
+
+    private static final int MAX_SAMPLES = 500;
+
+    /**
+     * {@code {"samples": ["<a/>", …], "paths": ["inputs/order.xml", "inputs/orders", …]}}: bodies and project
+     * files; a folder gives its .xml files (not its subfolders). The same text twice is one sample.
+     */
+    private static Map<String, Object> inferXsd(Map<String, Object> params, ProjectFiles files) throws IOException {
+        Map<String, String> samples = new LinkedHashMap<>(); // text -> where it came from
+        List<Object> bodies = Json.arr(params, "samples");
+        for (int i = 0; bodies != null && i < bodies.size(); i++) {
+            samples.putIfAbsent(String.valueOf(bodies.get(i)), bodies.size() == 1 ? "The sample" : "Sample " + (i + 1));
+        }
+        List<Object> paths = Json.arr(params, "paths");
+        List<Path> found = new ArrayList<>();
+        for (Object p : paths == null ? List.of() : paths) {
+            Path f = files.resolve(String.valueOf(p));
+            if (!Files.isDirectory(f)) {
+                found.add(f);
+                continue;
+            }
+            int before = found.size();
+            try (var list = Files.list(f)) {
+                list.filter(x -> Files.isRegularFile(x) && x.getFileName().toString().toLowerCase(java.util.Locale.ROOT).endsWith(".xml"))
+                        .sorted().forEach(found::add);
+            }
+            if (found.size() == before) {
+                throw new IllegalArgumentException("No .xml file in " + p);
+            }
+        }
+        if (samples.size() + found.size() > MAX_SAMPLES) {
+            throw new IllegalArgumentException("Too many samples (" + (samples.size() + found.size()) + "); at most " + MAX_SAMPLES + ".");
+        }
+        for (Path x : found) {
+            String rel = files.root().relativize(x).toString().replace('\\', '/');
+            samples.putIfAbsent(Json.str(files.read(Json.o().with("path", rel)), "content", ""), rel);
+        }
+        return new XsdInfer().run(List.copyOf(samples.keySet()), List.copyOf(samples.values()));
     }
 
     private synchronized XsltStep previewStep() {

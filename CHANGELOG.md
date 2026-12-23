@@ -6,6 +6,44 @@ of its version.
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-23
+
+### Added
+
+- **A draft XSD from sample XML.** *Derive from XML…* in the XSD tab derives a schema from the XML document and, in
+  a project, further sample files or folders; the draft opens unsaved. Occurrences (optional, repeatable) and
+  attributes come from the samples, types are guessed from the values (`00123` stays a string), the child order
+  becomes a sequence unless the samples disagree (then a repeating choice, with a warning), and one namespace per
+  schema; the draft is checked against every sample. A heuristic of CPI Workbench's own, not CPI behaviour. MCP:
+  `derive_xsd` (samples, runIds or project paths).
+- **Where used: XPath variables.** *Headers and properties* also lists the names an XPath reads as `$name`: a
+  Content Modifier's XPath rows, Filter and XML Router conditions. Camel reads `$name` as the header, else
+  the exchange property, so such a read is listed as a property only when the iFlow sets just a property of that name. Read as text, without names the XPath binds itself (`for`, `let`).
+- **MCP without a project.** `cpi-workbench mcp` without a folder, as Claude Desktop starts it, works in a temporary
+  project of its own: an agent checks the scripts, mappings, schemas and flow steps it writes in the chat at once, and
+  can save what a step reads (an XSLT include, `platform/` data) or import an iFlow. The folder is deleted when the
+  server stops, or at the next start if the client killed the server; `project_info`, `save_file` and `import_iflow` say `temporary`.
+- **A Linux package again:** a `.deb` for Ubuntu 24.04+ and Debian 13+ (x64), the desktop app and, on a server without a
+  display, the MCP server for agents that run there (docs/mcp.md, *On a Linux server*). 0.3.0 was the last release with one.
+- **MCP setup for more agents:** Hermes Agent (CLI, desktop app, on a Linux server), ChatGPT desktop / Codex and Google
+  Antigravity / Gemini CLI, next to Claude Code and Claude Desktop. `project_info`'s description now also says that code written in the chat needs no project, for clients
+  that do not show the model the server's instructions (Hermes Agent).
+
+### Changed
+
+- **MCP: the working directory is the project only if it is one** (it has `cpi-workbench.json` or a folder `iflows`,
+  `mappings`, `schemas`, `scripts` or `platform`). Before, any working directory was taken. `--project`, `--workspace`
+  and Claude Code's project folder work as before.
+- **Where used: differing parameter values once per name.** Each parameter that another iFlow gives a different value
+  was listed with every other iFlow's value, n × (n − 1) entries for n iFlows, which made MCP cut the overview of a
+  large package. The index now groups the values once per name: the tab's *differs* lists each other value with its
+  iFlows, and MCP's `iflow_where_used` marks such parameters `differs` and lists the values in `parameterValues`
+  (replacing `otherValues`).
+- **Dependencies.** Tauri 2.13 (crate 2.13.0, CLI and API 2.13.0, which moves the Linux build to gtk-rs 0.19 / 0.22),
+  the dialog plugin 2.9.0, Monaco 0.58 and Svelte 5.60.2, each the newest release at least two weeks old.
+  TypeScript stays on 6: only svelte-check 4.8, released less than two weeks ago, accepts TypeScript 7. The engines'
+  runtimes (Saxon, Groovy, Camel, Java) are unchanged.
+
 ## [0.9.0] - 2026-12-21
 
 ### Added
@@ -640,7 +678,8 @@ First public release.
   supported.
 - The installers and engine jars include the licence texts and notices of the bundled components.
 
-[Unreleased]: https://github.com/jsevenheck/cpi-workbench/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/jsevenheck/cpi-workbench/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/jsevenheck/cpi-workbench/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/jsevenheck/cpi-workbench/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/jsevenheck/cpi-workbench/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/jsevenheck/cpi-workbench/compare/v0.6.0...v0.7.0

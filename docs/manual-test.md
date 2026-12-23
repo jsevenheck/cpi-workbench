@@ -5,7 +5,7 @@ MCP server (`app/scripts/mcp-smoke.mjs`). It does not cover installing the app, 
 desktop window or a real MCP client. This page is the hand check for that, written for Windows; on
 macOS the steps are the same apart from section 1 and the paths.
 
-Sections 1–3 and 5 are required, 4 and 6 optional; about 1 to 1.5 hours. Tenant-only checks require
+Sections 1–3 and 5 are required, 4, 6 and 7 optional; about 1 to 1.5 hours. Tenant-only checks require
 CPI Helper and a test tenant; record them as not run when unavailable, rather than passed. For each
 failure, note the step, expected/actual behaviour and error text or screenshot. Do not release with
 a required failure. Keep dated results in the release/PR record, not in this reusable checklist.
@@ -94,6 +94,7 @@ The first run starts the Java engines and can take a few seconds.
 | # | Step | Expected |
 |---|---|---|
 | 2.12 | XSD: `schemas/salesorder.xsd` against the output of 2.2 | Valid. Break an element → an error with its line. |
+| 2.12b | XSD: `inputs/order.xml` as document, **Derive from XML…**, leave the field empty, **OK**; **▶ Run**; then derive again with `inputs/orders.xml` in the field | *Draft from 1 sample* with the warning that everything is required; the schema is unsaved, `Item` has `maxOccurs="unbounded"`, `price` is `xs:decimal`. Run: Valid. The second time the app asks before discarding the draft, then says *No draft* (another namespace) and leaves the schema as it is. |
 | 2.13 | XPath on `inputs/order.xml`, once 3.1, once 1.0 | A result appears. |
 | 2.13a | XPath `//Item/@sku`; click a result's ↗; cursor on a `qty` attribute → **XPath at cursor** → *This node*; then ↑ in the field | Both `sku` attributes are marked; ↗ selects one; the field gets `/Order/Items/Item[2]/@qty` (also in the clipboard) and runs; ↑ brings `//Item/@sku` back. |
 | 2.14 | Press Ctrl+Enter several times quickly, or change the input while it runs | The result always belongs to the current input, never to an older run. |
@@ -138,6 +139,7 @@ The first run starts the Java engines and can take a few seconds.
 | 3.1d | After 3.1: **Where used**; click `https://s4.example.com/orders`; click *S4*; back in **Where used**, **← Overview** | The overview lists the addresses and (folded) files, and under *Parameters* `GroupSize`, `LogLevel` and `RootName` with values and the steps that use them. The click searches the address as *Address*: one hit, the SOAP receiver's `address` (*SOAP receiver from …*) with the match highlighted; *S4* selects it in the Diagram, whose details show the SOAP adapter's settings. **← Overview** shows the overview again; a search for `Orders` lists the parameter `RootName` (its value). |
 | 3.1f | After 3.1: **Where used** overview, then search `OrderId` | *Headers and properties* lists `OrderId` with the Content Modifier that sets it; *Links between iFlows* says *No ProcessDirect or JMS adapter* (the test iFlow has none). The search lists `OrderId` under *Headers and properties*. With the user's own package: names the scripts set, *not set here* for names from the sender, and the ProcessDirect pairs between its iFlows; a parameter marked *differs* opens with Enter (Tab to it) and lists the other iFlows' values. |
 | 3.1e | Optional: import the ZIP from section 0 a second time under another folder name | The Diagram's iFlow picker, the iFlow list and Where used show both as *Order_Replication · <folder>*. |
+| 3.1g | Optional, after 3.1e: change `GroupSize` in one copy's `parameters.prop`, **↻**, **Where used**, open *differs in 1 iFlow* | The other value once, with the name of the iFlow that gives it. |
 | 3.2 | Click a Groovy or XSLT step | The file opens with the step's function name and script version. |
 | 3.3 | Click the Content Modifier, Filter, Gather and *JSON to XML* | They open in Flow Steps with their settings; `{{parameters}}` come from `parameters.prop` (the converter's root element `Orders`). The **×** after *From …* gives the step its empty starting settings back; the other steps keep theirs. |
 | 3.3a | Click *Map order* (**M**) | Its script `lookup.gsh` opens with the mapping function `getHeader`. |
@@ -159,7 +161,7 @@ Use a copy of `examples/demo-project`. Setup details: [MCP server](mcp.md).
 |---|---|---|
 | 5.1 | Create `.mcp.json` in the project folder (below) | – |
 | 5.2 | Start `claude` in the project folder (terminal or the Code tab of the desktop app) | Claude Code asks once before it starts the project's server → allow. |
-| 5.3 | `/mcp` | `cpi-workbench` is connected with 13 tools: `project_info`, `open_project`, `read_file`, `run_xslt`, `run_groovy`, `validate_xsd`, `evaluate_xpath`, `run_flow_step`, `save_file`, `import_iflow`, `iflow_where_used`, `iflow_diagram`, `reference`. |
+| 5.3 | `/mcp` | `cpi-workbench` is connected with 14 tools: `project_info`, `open_project`, `read_file`, `run_xslt`, `run_groovy`, `validate_xsd`, `derive_xsd`, `evaluate_xpath`, `run_flow_step`, `save_file`, `import_iflow`, `iflow_where_used`, `iflow_diagram`, `reference`. |
 | 5.4 | *"Use project_info to show what is in the project."* | Files and installed runtimes. |
 | 5.5 | *"Run mappings/order-to-salesorder.xsl on inputs/order.xml with header SenderSystem=ERP and property CustomerGroup=02, then on both Saxon versions."* | Same result as 2.2 and 2.3. |
 | 5.6 | *"Run scripts/enrich-order.groovy on inputs/order.xml and show the message log."* | Same result as 2.6; the first run is slower while the engine starts. |
@@ -177,6 +179,8 @@ Use a copy of `examples/demo-project`. Setup details: [MCP server](mcp.md).
 | 5.18 | *"Which addresses, credentials and parameters do the iFlows use?"*, then *"Where is <one of them> used?"* | `iflow_where_used` without a query (counts, resolved `{{parameters}}`), then with the value: the places, a Content Modifier table as its matching rows. |
 | 5.19 | *"Which functions do the iFlow's scripts have, and does every script step call one that exists?"* | `read_file` on each script lists its `functions`; `project_info` marks a step with `functionFound: false` if its function is missing. Nothing runs. |
 | 5.20 | *"Run the steps of the route the Router takes for <a sample message>, in order."* | `run_flow_step` on the Router, then the route's steps with `run_flow_step`, `run_groovy` or `run_xslt`, each taking the previous result by `messageFrom`. |
+| 5.21 | *"Derive an XSD from inputs/order.xml and check the file against it."* | `derive_xsd`, then `validate_xsd`: valid. The agent calls the schema a draft; nothing is saved. |
+| 5.22 | Claude Desktop with `"args": ["mcp"]` alone, restarted: *"Write a Groovy script that sets the header OrderType from the body's type attribute and an XSLT that renames Order to SalesOrder, and check both with CPI Workbench."* | The agent runs both without asking for a project or folder and shows the sources in the chat. After quitting Claude Desktop, no `cpi-workbench-mcp-…` folder is left in `%TEMP%`; if the client killed the server, the next start removes it. |
 
 `.mcp.json` for the `setup.exe` install (for the `.msi`: `C:\\Program Files\\CPI Workbench\\cpi-workbench.exe`):
 
@@ -191,7 +195,7 @@ Use a copy of `examples/demo-project`. Setup details: [MCP server](mcp.md).
 }
 ```
 
-Claude Desktop for 5.11 to 5.20 (`%APPDATA%\Claude\claude_desktop_config.json`, or *Settings → Developer →
+Claude Desktop for 5.11 to 5.21 (`%APPDATA%\Claude\claude_desktop_config.json`, or *Settings → Developer →
 Edit Config*), `setup.exe` install, with a workspace folder `C:\work\cpi` that holds the copy (for 5.11 to 5.14
 open it first: *"Open the project <copy's folder name>"*). Replace `<user>`, then quit Claude Desktop fully
 (also from the tray) and start it again:
@@ -217,10 +221,22 @@ $LASTEXITCODE   # expected: 0
 
 ## 6. Other MCP clients (optional)
 
-Codex and other clients without a project folder need `--project` or `--workspace`; the configurations are in
-[MCP server](mcp.md#setup). Restart the client, then repeat 5.4 and 5.5 (with a workspace, open a project first).
+The configurations for ChatGPT desktop / Codex, Hermes Agent and Antigravity / Gemini CLI are in [MCP server](mcp.md#setup).
 
-## 7. Release
+| # | Do | Expect |
+|---|---|---|
+| 6.1 | Hermes Agent on Windows with the entry from the page, then `hermes mcp test cpi-workbench` | Connected, 14 tools. |
+| 6.2 | In Hermes, the request of 5.22 | As in 5.22, although Hermes does not show the model the server's instructions. |
+| 6.3 | The same in the Hermes Desktop app with the local machine selected | As in 6.2; the Hermes CLI and the app share the entry. |
+| 6.4 | The request of 5.22 in Codex (or ChatGPT desktop) and in the Antigravity app | As in 5.22. In ChatGPT desktop, note whether a plain chat offers the tools or only Codex. |
+
+## 7. Linux (optional)
+
+On Ubuntu 24.04+ or Debian 13+, install the run's `.deb` (`sudo apt install ./<file>.deb`), start **CPI Workbench** from the applications
+menu, open the copy with **Open folder…** and run an XSLT and a Groovy script. CI checks the installed package as an MCP server
+only; the window was last seen starting on 26.04 on a virtual display (2026-12-22).
+
+## 8. Release
 
 When the required sections pass, follow [Releasing](building.md#releasing). After the release job,
 check that the release holds the installers, the engine jars and `SHA256SUMS.txt`.

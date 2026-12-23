@@ -99,6 +99,16 @@ come with the app; **Save** asks where to keep them, once a project is open. As 
 * **XSD** validates a document against a schema; **XPath** evaluates an expression (3.1 by default, or 1.0).
   Both run with **▶ Run** (Ctrl+Enter). XSD validation uses the JDK's validator, so it has no
   *Runtime* choice; for XPath the runtime picks the Saxon version of XPath 3.1 (1.0 runs on the JDK).
+* **Derive from XML…** in the XSD tab drafts a schema from the XML document; in a project the dialog also takes
+  further samples, project files or folders (their `.xml` files) separated by commas. The draft replaces the schema
+  pane as an unsaved file (**Save** asks for a name). It is a guess of CPI Workbench's own: an element or attribute
+  is required unless a sample lacks it, repeatable only if a sample repeats it, types come from the values
+  (`integer`, `decimal`, `boolean`, `date`, `dateTime`, else `string`; leading zeros stay a string), child order
+  becomes a sequence unless the samples disagree (then a repeating choice), and all elements must be in the root's
+  namespace or, below a namespaced root, in none. Attributes in a namespace are allowed but not declared, `xsi:type` is
+  not reflected (both with a warning), and a sample with a DOCTYPE is refused. The same document given twice counts
+  once. The draft is checked against every sample. Review it before you use it for a Message Mapping, an XML Validator
+  or a CSV converter.
 * In the **XPath** tab, the nodes an expression selects are marked in the document, and a result with ↗
   shows its place. Edit the document and the marks go until the next run. **XPath at cursor** writes the
   XPath of the element or attribute at the cursor, for that node (with positions where siblings share the
@@ -206,11 +216,14 @@ come with the app; **Save** asks where to keep them, once a project is open. As 
     by name (the path is the tooltip). Below, **Parameters** lists each iFlow's externalized parameters with value,
     type and description (`parameters.prop`, `parameters.propdef`), where they are used, and marks those that are
     *unused* or have *no value*, and those another imported iFlow gives a different value (*differs*, which opens
-    to list the values; often intended, e.g. one host name per partner). **Headers and properties** lists, per iFlow, which
-    steps set (or delete) and read each name: Content Modifier rows (a Delete row sets nothing; only an expression row
+    to list the other values, each with the iFlows that give it; often intended, e.g. one host name per partner).
+    **Headers and properties** lists, per iFlow, which steps set (or delete) and read each name: Content Modifier rows (a Delete row sets nothing; only an expression row
     or body is read as Camel Simple, after its `{{parameters}}` are resolved), `${header.x}` and `${property.x}` in
-    any other setting (found as text, also where an adapter does not evaluate them), and the
-    scripts' `getHeader`, `setHeader`, `getProperty` and `setProperty` calls with a literal name. Scripts are read as
+    any other setting (found as text, also where an adapter does not evaluate them), the
+    scripts' `getHeader`, `setHeader`, `getProperty` and `setProperty` calls with a literal name, and `$name` in the
+    XPath of a Content Modifier row, a Filter or a Router's XML condition (other steps' XPaths are not read for it).
+    Camel reads an XPath's `$name` as the header, else the exchange property, which is known only at run time: it is
+    listed as a property when the iFlow sets only a property of that name, else as a header. Scripts are read as
     text, not run: a name built at run time is missing and a call in a comment counts. *Not set here* marks a name
     that is read but that no step of the iFlow sets (it comes from the sender, an adapter, the runtime or a calling
     iFlow). Header names are compared ignoring case, as Camel does; property names are not. A script that is not in the
@@ -364,11 +377,13 @@ The optional CPI Helper receiver accepts browser traffic on loopback only; it ne
 
 ## Coding agents (MCP)
 
-`cpi-workbench mcp` gives an agent such as Claude Code or Claude Desktop the app's tabs (XSLT, Groovy, XSD,
+`cpi-workbench mcp` gives an agent (Claude Code, Claude Desktop, ChatGPT desktop / Codex, Hermes Agent, Google
+Antigravity / Gemini CLI and other MCP clients) the app's tabs (XSLT, Groovy, XSD,
 XPath, Flow Steps, Where used, Diagram) over the Model Context Protocol, plus reading and saving project files,
 importing an iFlow and a reference of the Script API, so it can write a step, try configurations on a sample
-message and follow a message through an iFlow on the simulator. With `--workspace`, one configuration serves a
-folder of projects, one per integration. Setup, tools and what the server can access: [MCP server](mcp.md).
+message and follow a message through an iFlow on the simulator. It needs no project: without a folder it works in a
+temporary one, for sources written in the chat. With `--workspace`, one configuration serves a folder of projects,
+one per integration. Setup, tools and what the server can access: [MCP server](mcp.md).
 
 ## Command line
 

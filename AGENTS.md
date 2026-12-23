@@ -3,7 +3,7 @@
 CPI Workbench simulates SAP Integration Suite (Cloud Integration) steps locally:
 * XSLT Mapping on Saxon-HE 9.9 and 12, as GraalVM native images.
 * Groovy Script 1.x (Groovy 2.4.21) and 2.x (Groovy 4.0.29), both on Camel 3.14.7 and Java 21, as a tenant runs them.
-* XSD validation and XPath.
+* XSD validation, a draft XSD derived from sample XML, and XPath.
 * Flow Steps: Content Modifier, Filter, Router, General / Iterating Splitter, Gather, Converter, Encoder / Decoder
   (Base64, GZIP, ZIP) and Message Digest (Camel Simple on
   the Groovy engines' Camel; XPath, filtering, splitting, gathering and JSON / XML / CSV conversion on the XML engines).

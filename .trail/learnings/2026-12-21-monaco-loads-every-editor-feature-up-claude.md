@@ -3,7 +3,7 @@ title: "Monaco loads every editor feature up front; dependency updates take the 
 author: Claude
 date: 2026-12-21
 branch: claude/admiring-bell-ux7bwr
-cost: { minutes: 101, tokens: 3294952 }
+cost: { minutes: 107, tokens: 3468231 }
 id: l-7100c1cf
 scope: repo
 status: active
@@ -39,6 +39,8 @@ touches:
 - The owner, 2026-12-22: releases carry a Linux package again (dropped 2026-11-11 after an outage of the Ubuntu mirrors), mainly for agents on a VPS.
 - Only a .deb for x64, built on ubuntu-24.04: a binary needs at least the glibc it was built against, so this one installs on Ubuntu 24.04, 26.04 and Debian 13. Checked on all three with mcp-smoke.mjs.
 - Standard runners are free for public repositories, so the third desktop job costs nothing.
+- The owner, 2026-12-23: the macOS engine tests run on Intel, because GitHub is short of Apple Silicon runners. From 2026-11-24 to 2026-12-23, 26 of 118 macOS jobs got no runner (15 engine tests, 11 installer builds). A failed engine test job also blocks the Windows and Linux installers and the UI tests.
+- The installer build stays on Apple Silicon: native-image cannot cross-compile.
 
 ## Tried and ruled out
 - `cargo update -p tauri --precise 2.13.0` alone: tauri-plugin-dialog 2.8.4 pins tauri-utils ~2.10, so the tauri family has to move together.
@@ -57,6 +59,9 @@ In the code: mcp/mod.rs folder_from, temporary_project, Server::in_temporary; mc
 - Deleting leftovers by age: a server under a messaging gateway can run for weeks.
 - ubuntu-latest (26.04 since autumn 2026): the package would not be usable on 24.04.
 - ubuntu-22.04 as before, which would add Debian 12: GitHub retires that runner in April 2027.
+Ruled out from research, not tried here:
+- An older macOS on Apple Silicon: users report the same failures there.
+- The larger paid Mac runners: they need an organization on a Team or Enterprise plan.
 
 ## Watch out
 - Tauri 2.13 moves the Linux build from gtk-rs 0.18 to 0.19 / 0.22; the GTK/WebKit dev packages that built 0.18 build it too.
@@ -74,3 +79,8 @@ In the code: ProjectFiles.open (`create`), pickNewFolder in engine.ts, importInt
 In the code: app/src-tauri/src/mcp/tools.rs, mcp/tests.rs tool_definitions_follow_the_spec, docs/mcp.md
 - If the Ubuntu mirrors are down, the job's apt steps fail after 20 minutes and a release waits: re-run the job.
 In the code: .github/workflows/build.yml, docs/install.md, docs/mcp.md
+- Intel runners fail this way too, reportedly less often. The installer build can still miss its runner, and a release waits for it; re-run the failed jobs.
+- The jar tests no longer run on Apple Silicon.
+- GitHub staff announced more Macs for January 2027 and roughly normal service over January and February (community discussion 211885). Reconsider then.
+
+In the code: .github/workflows/build.yml, engine-tests matrix `macos-26-intel`, desktop matrix `macos-26`; docs/building.md, CI and installers.

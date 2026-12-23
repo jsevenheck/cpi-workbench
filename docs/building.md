@@ -116,7 +116,10 @@ Pushes to `main`, tags `v*`, pull requests to `main` and manual runs (*Run workf
 desktop builds on Windows (.msi/.exe), macOS (Apple Silicon, .dmg) and Linux (x64, .deb). The Linux job runs on `ubuntu-24.04`,
 not `ubuntu-latest`: a binary needs at least the glibc it was built against, so a package from a newer release would not start on
 24.04. If the Ubuntu mirrors are down, its `apt` steps stop after 20 minutes; re-run the job later (a release waits for it).
-The macOS runner is `macos-26`; `MACOSX_DEPLOYMENT_TARGET=11.0` (for native-image as the linker option
+The macOS engine tests run the jars on `macos-26-intel`, because GitHub is short of Apple Silicon runners (as of December 2026)
+and all other jobs wait for the engine tests. A job that ends as cancelled after 15 minutes without a step ("not acquired by
+Runner") got no runner; re-run the failed jobs.
+The macOS installer is built on `macos-26` (Apple Silicon); `MACOSX_DEPLOYMENT_TARGET=11.0` (for native-image as the linker option
 `-mmacosx-version-min`) keeps the app and the native engines starting on
 macOS 11 (the app's `minimumSystemVersion`), and a CI step checks that.
 

@@ -21,7 +21,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-26]
+        # Intel for the jars only: GitHub is short of Apple Silicon runners, and every other job waits for this one.
+        os: [ubuntu-latest, windows-latest, macos-26-intel]
     runs-on: ${{ matrix.os }}
     defaults:
       run: { shell: bash }
@@ -60,7 +61,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # macos-26 is Apple Silicon (Intel runners are no longer reliably available).
+        # macos-26 is Apple Silicon, as the .dmg is; native-image cannot cross-compile it on an Intel runner.
         # ubuntu-24.04 on purpose, not ubuntu-latest: Linux binaries need at least the glibc they were built
         # against, so the package built there installs on 24.04, 26.04 and Debian 13.
         os: [windows-latest, macos-26, ubuntu-24.04]

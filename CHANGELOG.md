@@ -6,6 +6,24 @@ of its version.
 
 ## [Unreleased]
 
+### Added
+
+- **Groovy lint: SAP's upgrade readiness guidelines.** On 1.x and 2.x, the hints now also name what SAP's script editor
+  checks under *Upgrade Readiness*: the class groups its documentation calls unsupported (`groovy.sql`, `net.sf.saxon`,
+  Spring, Quartz, OSGi, HikariCP, BouncyCastle, OpenSAML signatures, Jasypt, IAIK, Apache SSHD, JSch), `System.exit`,
+  `System.getenv`, `System.getProperty` and `TimeZone.setDefault` (warnings), and Camel's classes, console output, unused
+  or repeated imports and paths starting with `src/main/resources` (hints). The run itself is unchanged. SAP's full class
+  list is in SAP Note 3645155, which is not public, so a script without a hint can still have a finding on the tenant.
+- **Where used: what a ProcessDirect caller passes on.** A header or property that an iFlow reads but does not set
+  (*not set here*) now names the imported iFlows that call it through ProcessDirect and set it, and says whether the
+  value arrives. By SAP's documentation a header arrives only if the called iFlow's *Allowed Header(s)* name it, and an
+  exchange property does not; what SAP leaves open is shown as *may not arrive*. MCP: `callers` and `allowedHeaders` in
+  `iflow_where_used`.
+
+### Fixed
+
+- **Groovy lint: quotes and `//` in a slashy string** (`/https?:\/\//`) no longer hide the rest of the line from the hints.
+
 ## [0.10.0] - 2026-12-23
 
 ### Added

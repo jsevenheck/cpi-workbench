@@ -319,7 +319,9 @@ CPI, per step type, and what is not." })),
              places and what {{parameters}} resolve to, each iFlow's externalized parameters, its headers and properties \
              (variables: where Content Modifier rows, ${header.x} / ${property.x} references, $name in the XPath of a Content Modifier row, Filter or Router (the header, else the property) and its scripts' literal \
              getHeader / setHeader / getProperty / setProperty calls set or read each name; notSet: read, but no step of \
-             the iFlow sets it, so it comes from outside it; scripts are read as text, so names built at run time are \
+             the iFlow sets it, so it comes from outside it; callers: the imported iFlows that call it through ProcessDirect \
+             and set that name, with arrives (yes, no, unknown) and why: a header crosses only if the called iFlow's \
+             Allowed Header(s), allowedHeaders, name it, a property does not; scripts are read as text, so names built at run time are \
              missing) and the links between iFlows (links: each ProcessDirect address and JMS queue, parameters resolved, \
              with the iFlows whose receiver sends there, from, and whose sender listens, to; an empty side has no \
              imported iFlow; unresolved: a parameter without a value, so a shared name proves no connection). With query and/or kind: which adapters, steps and routes use a value (iFlow, element, \
@@ -790,7 +792,8 @@ fn where_used(server: &Server, args: &Args) -> Result<Value, String> {
     // Headers and properties per iFlow, as the tab lists them; a script the reader could not open is named.
     let variables = |index: &[Value]| -> Vec<Value> { index.iter().filter(|i| !i["variables"].as_array().is_none_or(Vec::is_empty)
         || !i["scriptsUnread"].as_array().is_none_or(Vec::is_empty))
-        .map(|i| json!({ "iflow": i["iflow"], "name": i["name"], "variables": i["variables"], "scriptsUnread": i["scriptsUnread"] })).collect() };
+        .map(|i| json!({ "iflow": i["iflow"], "name": i["name"], "allowedHeaders": i["allowedHeaders"], "variables": i["variables"],
+            "scriptsUnread": i["scriptsUnread"] })).collect() };
     // Each differing name's values once (not per parameter), for the names the shown parameters have.
     let parameter_values = |index: &[Value]| -> Vec<Value> {
         let names: std::collections::HashSet<&str> = index.iter().flat_map(|i| whereused::list(&i["parameters"]))

@@ -116,6 +116,8 @@ Labels follow the REA evidence rules (see §4): **Observed** = read in a source 
 | F67 | A Groovy script run by `cpiwb-groovy-v1.jar run` or `cpiwb-groovy-v2.jar run` under `-agentlib:jdwp` (SapMachine 25, Windows): jdb's `stop at <class>:<line>` binds in `processData` and stops there, with `message` and the local variables readable. The class is the file name made a Java name (`enrich-order.groovy` → `enrich_order`, source name `enrich_order.groovy`), so a debugger that maps by file name needs a file name that is a Java name. IntelliJ and VS Code not tried → Q-D1 | Observed (simulator, 2026-11-16) | — |
 | F68 | The `.iflw` beyond the steps (S53): one `bpmn2:collaboration`; `bpmn2:participant` with `ifl:type` `EndpointSender`, `EndpointRecevier` (sic) or `IntegrationProcess`; main and local processes differ only in the process's `cmdVariantUri` (`cname::IntegrationProcess` / `cname::LocalIntegrationProcess`), not in name or participant type, and an iFlow can have several main processes. Adapters are `bpmn2:messageFlow` with `ComponentType` and `direction`. An Exception Subprocess is a `bpmn2:subProcess` inside its process with `activityType` `ErrorEventSubProcessTemplate`, connected by no flow. A Router is an `exclusiveGateway` whose `default` attribute names the default route; the other routes carry a `conditionExpression` and `expressionType`. A Sequential Multicast is a `parallelGateway` (`activityType` `SequentialMulticast`). Process Call and Looping Process Call: `callActivity` with `activityType` `ProcessCallElement`, `subActivityType` `NonLoopingProcess` / `LoopingProcess` and `processId` = the called process's id. `bpmndi:BPMNDiagram` has a shape (absolute `dc:Bounds`) for every element and an edge for every flow, with waypoints from centre to centre. Not seen: Join and parallel Multicast | Observed (public exports, 2026-11-16) | S53 |
 | F69 | Adapter property keys and parameter files in exported iFlows (S55). In each `bpmn2:messageFlow`, `ComponentType` names the adapter and these keys hold an address, a credential alias, a queue or a keystore alias. SFTP / PollingSFTP / FTP: `host`, `path`; `credential_name`; `privateKeyAlias`. HTTPS (sender): `urlPath`. HTTP: `httpAddressWithoutQuery`; `credentialName`; `privateKeyAlias`. SOAP: `address`, `soapWsdlURL`; `credentialName`, `UserNameTokenCredentialName`, `WsdlUserNameTokenCredentialName`; `privateKeyAlias`, `PrivateKeyAliasSigning`, `PublicKeyAliasEncryption`, `PrivateKeyAliasResponseSigning`, `PublicKeyAliasResponseEncryption`. HCIOData (OData): `address`; `alias` (a credential); `odataCertAuthPrivateKeyAlias`. SuccessFactors: `address`; `alias`. JMS: `QueueName_inbound`, `QueueName_outbound`. ProcessDirect: `address`. Mail: `server`; `user`, `tokenCredential`. IDOC: `address`; `credentialName`; `privateKeyAlias`. AS2: `address`, `receipientURL` (sic), `mdnTargetURL`; `userCredentialAlias`, `mdnUserCredentialAlias`; several `…KeyAlias…` keys. AMQP: `host`, `path`; `credentialName`; `destinationName` (queue). RFC: `destination`. XI: `Address`, `Address_inbound`; `BasicAuthCredentialName`; `ClientCertificateAlias`. AdvancedEventMesh: `host`; `queueName`, `topicEndpointName`, `destinationName`. JDBC's `alias` names a data source, not a credential. The same key means different things in different adapters, so the table is per adapter. `parameters.prop` is a Java properties file (spaces and colons escaped); `parameters.propdef` is `<parameters><parameter><key/><name/><type>xsd:…</type><isRequired/><constraint/><description/><additionalMetadata/></parameter>…`, optionally followed by `<param_references>` | Observed (443 public iFlows, 2026-11-17) | S55 |
+| F70 | Headers and properties across ProcessDirect. *Header propagation is not supported across producer and consumer integration flows unless configured in Allowed Header(s) in the integration flow's runtime configuration*; property propagation is not supported *except for `SAP_SAPPASSPORT`*. *Allowed Header(s)* holds names separated by `\|` without spaces, a regular expression, or a single `*` for all headers; *headers used by the runtime components are retained and other headers are removed* (which ones is not said). An export stores the setting as the property `allowedHeaderList` in the `extensionElements` of `bpmn2:collaboration`. Open: the way back to the caller, upper and lower case, spaces (Q-PD1). | Documented; the key observed in one public iFlow | S58 |
+| F71 | SAP's design guidelines *Ensure Upgrade Readiness* for script steps, which a tenant administrator cannot disable: unsupported class groups `org.osgi.framework`, `org.osgi.service.event`, `org.quartz`, `org.springframework`, `com.zaxxer.hikari`, `groovy.sql`, `net.sf.saxon`, *selected* `org.apache.camel` classes, `org.bouncycastle`, `org.opensaml.xmlsec.signature`, `org.jasypt`, `iaik`, `org.apache.sshd`, `com.jcraft.jsch` (script versions 1 and 2); `System.exit`, `TimeZone.setDefault`, `System.getenv`, `System.getProperty`, `System.out.println` / `print`; unused and duplicate imports; resources by their path below `src/main/resources`; imports the script's runtime has. The full list is in SAP Note 3645155 (not public, not read). An iFlow with findings can still be deployed. | Documented | S58 |
 
 ---
 
@@ -260,7 +262,9 @@ runs within 100 ms (1 MB input for XSLT). Re-measure before claiming those budge
 v1 imports in a v2 profile; Groovy 2→4 breaking changes from the Groovy release notes (S57): the split-package
 moves (`groovy.util.XmlSlurper` → `groovy.xml.XmlSlurper`, `groovy.util.slurpersupport` → `groovy.xml.slurpersupport`,
 `groovy.xml.QName` → `groovy.namespace.QName`; a 2.x tenant lacks `groovy.util.XmlSlurper`, F50) and a `switch`
-default that is not the last branch; wildcard imports (discouraged by SAP's upgrade guidance, S3). Other changes
+default that is not the last branch; wildcard imports (discouraged by SAP's upgrade guidance, S3). On both versions,
+SAP's upgrade readiness guidelines as far as they are public (F71): the class groups and calls they name are warnings;
+Camel (only *selected* classes), console output, unused imports and `src/main/resources` paths are hints. Other changes
 the notes list (`intersect` with a closure, `-0.0`, JavaBean naming edge cases, private fields in closures) cannot
 be told from the text reliably and are not linted; `Date.format` needs no hint, as a 2.x tenant has groovy-dateutil
 (F50). *Compare* runs a script on 1.x and 2.x side by side.
@@ -361,8 +365,9 @@ Features, for a later release:
   samples whose elements use several namespaces would need one file per namespace with `xs:import`. Not derived
   from an XSLT, whose output depends on its input (`xsl:copy-of`, identity templates, computed names).
 * Code signing and automatic update installation (§10.2); the manual update check exists.
-* From the iFlowTailor review (§10.5, W12): whether headers and properties cross a ProcessDirect call (needs SAP's
-  documentation or a probe first).
+* Where used names direct ProcessDirect callers only (F70); a header passed through several iFlows is not followed.
+* XML Modifier as a flow step (SAP documents it: remove external DTDs, remove the XML declaration, invalid XML characters);
+  its keys in an export are not known yet.
 * Considered and still open (W12): a Markdown document per iFlow, a diff of two exports of one iFlow, review
   rules for iFlows, generated Spock / JUnit tests for scripts, a read-only view of Message Mappings, Groovy
   snippets.
@@ -555,8 +560,8 @@ what the app already imports, by stage:
 * **Taken in a fourth step (0.10.0):** names an XPath reads as `$name`, only where CPI is known to resolve them
   (F39): Content Modifier XPath rows, Filter and Router XML conditions. Splitter and Gather lack that evidence, and
   the key of a Message Digest's filter is unknown (F62).
-* **Next candidate:** whether headers and properties cross a ProcessDirect call (needs SAP's documentation or a
-  probe before the app says so).
+* **Taken in a fifth step (Unreleased):** whether a ProcessDirect caller's headers and properties arrive (F70), shown at names
+  that are *not set here*; computed by `IflowIndex` for the tab and MCP alike.
 * **Open, previously not taken:** a Markdown document per iFlow and a diff of two exports of one iFlow (the 0.6.0
   review left out an architecture document generator and schema / contract diffs, §10.6); review rules for
   iFlows (a governance lint was not taken, see below); generated Spock / JUnit tests for scripts against the
@@ -668,6 +673,7 @@ writes, SUPPRESS in a mapping function's input).
 | Q-F1 | Gather's Combine with a body that is not XML (JSON or plain text after a script): failure, the text as it is (as character data in the wrapper, malformed only where the text is, e.g. `a & b`), or another form. SAP documents XML only and shows no such case | Open; the simulator keeps the text and warns | `probes/gather/` (probes/README.md, step 8) |
 | Q-P1 | Partner Directory / Keystore / Secure Store edge cases: missing parameter, unknown partner, unknown keystore alias (null or exception, which message) | Answered (F52) | — |
 | Q-E1 | Encoder, Decoder and Message Digest, what F62 and F63 leave open. Base64: whether long output is wrapped (and with which line end), what the decoder does with line breaks and with invalid input. GZIP: the header fields (time, name), so whether output bytes can be compared at all. ZIP: the entry's name (`CamelFileName`, the message id?), and a decompress of an archive with several entries. Digest: what *None* hashes (the body's bytes as they are?), a body that is not XML, a filter that selects several nodes or none, the header's type; the iFlow keys of the filter and of the GZIP schemes | Open (§10.5 W4); the settings and the digest's header are documented (F63); the simulator follows Camel's data formats (F64). Probe prepared, not run | `probes/encoders/` (step 9 of the probes' README); the probe iFlow's export for the keys |
+| Q-PD1 | ProcessDirect: whether headers the called iFlow sets reach the caller, whether *Allowed Header(s)* ignores case or accepts spaces around names, and which headers are kept without being named | Open (F70); Where used does not judge the way back and says *may not arrive* for the rest | Two iFlows on a tenant: the caller sets and reads headers in several spellings |
 | Q-VM1 | Value Mapping export format and lookup precedence for repeated values | Partial: format observed in one Value Mapping and one package export (F65, F66). Default precedence follows S52; a repeated value without a default remains unverified (the import takes the first group). | Probe `getMappedValue` with repeated values, with and without defaults |
 | Q-D1 | Whether an IDE's breakpoints bind to a script that an engine jar runs under the JDWP agent | Partly answered (F67): jdb binds by class name on both jars; IntelliJ and VS Code not tried | Try it with IntelliJ and VS Code on `cpiwb-groovy-v1.jar run` |
 
@@ -748,3 +754,10 @@ writes, SUPPRESS in a mapping function's input).
 - S57 Apache Groovy release notes for 3.0 ("Split package changes", "Other breaking changes": a switch's default
   must be the last branch) and 4.0 ("Legacy package removal"), read on 2026-12-03 from the groovy-website
   repository (`site/src/site/releasenotes/groovy-3.0.adoc`, `groovy-4.0.adoc`; groovy-lang.org answered 503).
+- S58 SAP Help, *Cloud Integration*, mirrored in SAP-docs/btp-integration-suite (commit 1fbd385), read on 2026-12-24 under
+  `docs/ci/Development`: `processdirect-adapter-7445718.md`, `specify-the-runtime-configuration-0c1c96e.md`,
+  `data-storages-31efe35.md`, `ensure-upgrade-readiness-6adb0ca.md` and the script guidelines below it
+  (`use-recommended-libraries-and-classes-bbba19d.md`, `restrict-usage-to-supported-frameworks-and-libraries-d8a70aa.md`,
+  `use-import-statements-supported-by-the-script-runtime-13fee7f.md`, `include-only-used-import-statements-1220ae1.md`,
+  `access-resources-appropriately-1ffeb94.md`), `fix-script-incompatibilities-7397c42.md`. The key `allowedHeaderList`: the public iFlow
+  of codebude/cpi-dashboard (`Webbrowser_to_CPI_SystemMonitor_Realcore.iflw`), read for the key only.

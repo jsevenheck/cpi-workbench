@@ -814,6 +814,29 @@ fn where_used_searches_the_imported_iflows() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// A name an iFlow reads and does not set, and the ProcessDirect caller that sets it (F70), over the links fixture.
+#[test]
+fn where_used_says_what_a_process_direct_caller_passes_on() {
+    let Some(engines) = engines() else { return };
+    let dir = project("whereused-callers");
+    let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    copy_dir(&repo.join("engine/core/src/test/resources/iflow-links/iflows"), &dir.join("iflows"));
+    let model = dir.join("iflows/Receiver_Flow/src/main/resources/scenarioflows/integrationflow/Receiver_Flow.iflw");
+    let text = std::fs::read_to_string(&model).unwrap();
+    std::fs::write(&model, text.replace("name=\"Receiver flow\">", "name=\"Receiver flow\"><bpmn2:extensionElements><ifl:property>\
+        <key>allowedHeaderList</key><value>OrderId</value></ifl:property></bpmn2:extensionElements>")).unwrap();
+    let server = Server::new(engines.clone(), Some(dir.clone()));
+    let c = Call(&server);
+    let o = c.ok("iflow_where_used", json!({ "iflow": "Receiver_Flow" }));
+    let i = &o["variables"][0];
+    assert_eq!(i["allowedHeaders"], "OrderId", "{o}");
+    let caller = |name: &str| i["variables"].as_array().unwrap().iter().find(|v| v["name"] == name).unwrap()["callers"][0].clone();
+    assert_eq!((caller("OrderId")["iflow"].as_str(), caller("OrderId")["arrives"].as_str()), (Some("Sender_Flow"), Some("yes")), "{o}");
+    assert_eq!(caller("Enriched")["arrives"], "no", "{o}");
+    assert!(caller("Enriched")["why"].as_str().unwrap().contains("does not cross"), "{o}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn the_server_takes_a_project_or_a_workspace() {
     let dir = std::env::temp_dir().join(format!("cpiwb-mcp-args-{}", std::process::id()));

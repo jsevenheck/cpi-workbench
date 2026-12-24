@@ -765,6 +765,111 @@ public final class ScriptRunner {
                         + "of a switch\". Move default to the end when you upgrade the step.", "lint", null, line, 1));
             }
         }
+        upgradeReadiness(source, code, diags);
+    }
+
+    // ---- SAP's "Ensure Upgrade Readiness" guidelines for scripts (F71), which its script editor checks on 1.x and 2.x
+
+    /** The class groups SAP's guidelines name as unsupported; "org.apache.camel" only in part, so it has its own hint. */
+    private static final java.util.regex.Pattern UNSUPPORTED_CLASS = java.util.regex.Pattern.compile(
+            "(?<![\\w.$])(org\\.osgi\\.framework|org\\.osgi\\.service\\.event|org\\.quartz|org\\.springframework|com\\.zaxxer\\.hikari"
+            + "|groovy\\.sql|net\\.sf\\.saxon|org\\.bouncycastle|org\\.opensaml\\.xmlsec\\.signature|org\\.jasypt|iaik|org\\.apache\\.sshd"
+            + "|com\\.jcraft\\.jsch|org\\.apache\\.camel)\\.\\w");
+    /** Calls the guidelines name: they reach the runtime the script shares with other iFlows. */
+    private static final java.util.regex.Pattern SYSTEM_CALL = java.util.regex.Pattern.compile(
+            "(?<![\\w$])(System\\s*\\.\\s*(?:exit|getenv|getProperty)|TimeZone\\s*\\.\\s*setDefault)\\s*\\(");
+    /** System.out / System.err output, and Groovy's own print, println; not another object's, nor one the script declares. */
+    private static final java.util.regex.Pattern PRINT_CALL = java.util.regex.Pattern.compile(
+            "(?<![\\w$])System\\s*\\.\\s*(?:out|err)\\s*\\.\\s*print(?:ln|f)?\\b"
+            + "|(?<![\\w.$&])(?<!\\b(?:def|void)\\s)print(?:ln|f)?\\b(?!\\s*(?:[=:.,)\\]}]|\\*?\\.))");
+    private static final java.util.regex.Pattern IMPORT = java.util.regex.Pattern.compile(
+            "(?m)(?:^|;)[ \\t]*import[ \\t]+(static[ \\t]+)?([\\w$]+(?:\\.[\\w$]+)*)(\\.\\*)?(?:[ \\t]+as[ \\t]+([\\w$]+))?[ \\t]*(?=;|\\r?$)");
+
+    /**
+     * What SAP's guidelines ask of a script on either version, as far as its documentation says it: the full class list
+     * is in SAP Note 3645155, which is not public. Hints about the text, one per class group or call; the run is not
+     * affected. {@code code} is the source without strings and comments.
+     */
+    private static void upgradeReadiness(String source, String code, List<Diagnostic> diags) {
+        String guideline = "SAP's upgrade readiness guidelines";
+        java.util.Set<String> reported = new java.util.HashSet<>();
+        java.util.regex.Matcher m = UNSUPPORTED_CLASS.matcher(code);
+        while (m.find()) {
+            String group = m.group(1);
+            if (!reported.add(group)) {
+                continue;
+            }
+            int line = lineOf(code, m.start(1));
+            diags.add(group.equals("org.apache.camel")
+                    ? new Diagnostic(Diagnostic.Severity.INFO, "org.apache.camel: " + guideline + " do not support some internal "
+                            + "Camel classes. Which ones is only in SAP Note 3645155, so check this one there or use SAP's script "
+                            + "API instead.", "lint", null, line, 1)
+                    : new Diagnostic(Diagnostic.Severity.WARNING, group + ": " + guideline + " name these classes as unsupported "
+                            + "in scripts (1.x and 2.x). A script that uses them can fail after an update of the tenant. SAP Note "
+                            + "3645155 lists alternatives.", "lint", null, line, 1));
+        }
+        m = SYSTEM_CALL.matcher(code);
+        while (m.find()) {
+            String call = m.group(1).replaceAll("\\s+", "");
+            if (reported.add(call)) {
+                diags.add(new Diagnostic(Diagnostic.Severity.WARNING, call + "(): " + guideline + " do not support it. "
+                        + (call.equals("System.exit") || call.equals("TimeZone.setDefault")
+                        ? "It affects the whole runtime, not only this script."
+                        : "Pass such values in as an externalized parameter, a header or a property."),
+                        "lint", null, lineOf(code, m.start(1)), 1));
+            }
+        }
+        m = PRINT_CALL.matcher(code);
+        if (m.find()) {
+            diags.add(new Diagnostic(Diagnostic.Severity.INFO, m.group().replaceAll("\\s+", "") + ": " + guideline + " ask to leave "
+                    + "console output out of a script. To log on the tenant, use messageLogFactory.", "lint", null,
+                    lineOf(code, m.start()), 1));
+        }
+        // The path is in a string, so only comments are blanked here.
+        String withStrings = blankComments(source);
+        int path = withStrings.indexOf("src/main/resources");
+        if (path >= 0) {
+            diags.add(new Diagnostic(Diagnostic.Severity.INFO, "src/main/resources: " + guideline + " ask to name a resource by its "
+                    + "path below that folder, /xsd/customer.xsd instead of src/main/resources/xsd/customer.xsd.", "lint", null,
+                    lineOf(withStrings, path), 1));
+        }
+        unusedImports(source, code, diags);
+    }
+
+    /** One hint for all imports the script does not use or repeats: SAP's own templates bring one (java.util.HashMap). */
+    private static void unusedImports(String source, String code, List<Diagnostic> diags) {
+        StringBuilder rest = new StringBuilder(code);
+        List<Object[]> imports = new ArrayList<>(); // text, simple name, line
+        java.util.regex.Matcher m = IMPORT.matcher(code);
+        while (m.find()) {
+            blank(rest, m.start(), m.end());
+            if (m.group(3) == null) { // what a wildcard brings in is not known from the text; it has its own hint
+                String name = m.group(2);
+                imports.add(new Object[] {(m.group(1) == null ? "" : "static ") + name + (m.group(4) == null ? "" : " as " + m.group(4)),
+                        m.group(4) != null ? m.group(4) : name.substring(name.lastIndexOf('.') + 1), lineOf(code, m.start(2))});
+            }
+        }
+        List<String> unused = new ArrayList<>();
+        int first = 0;
+        java.util.Set<Object> seen = new java.util.HashSet<>();
+        for (Object[] i : imports) {
+            String name = java.util.regex.Pattern.quote((String) i[1]);
+            boolean repeated = !seen.add(i[0]);
+            // "$NAME" in a GString reads it too; strings are blanked in the code, so the source is asked.
+            boolean used = java.util.regex.Pattern.compile("(?<![\\w$])" + name + "(?![\\w$])").matcher(rest).find()
+                    || java.util.regex.Pattern.compile("\\$" + name + "(?![\\w$])").matcher(source).find()
+                    // A static import of a getter or setter is used as a property.
+                    || ((String) i[0]).startsWith("static ") && ((String) i[1]).matches("(get|set|is)[A-Z].*");
+            if (repeated || !used) {
+                unused.add(i[0] + " (line " + i[2] + (repeated ? ", repeated)" : ")"));
+                first = first == 0 ? (int) i[2] : first;
+            }
+        }
+        if (!unused.isEmpty()) {
+            diags.add(new Diagnostic(Diagnostic.Severity.INFO, "Unused import" + (unused.size() == 1 ? "" : "s") + ": "
+                    + String.join(", ", unused) + ". SAP's upgrade readiness guidelines ask to remove them: an import of a class "
+                    + "that a later runtime no longer has fails the script even if nothing uses it.", "lint", null, first, 1));
+        }
     }
 
     /**
@@ -845,9 +950,18 @@ public final class ScriptRunner {
 
     /**
      * The source with the contents of comments and of quoted strings (single, double, triple) replaced by spaces,
-     * line breaks kept. Slashy strings are left as they are.
+     * line breaks kept. Slashy strings are left as they are, so a quote or // in one starts nothing.
      */
     static String blankStringsAndComments(String s) {
+        return blanked(s, true);
+    }
+
+    /** The source with only its comments blanked. */
+    static String blankComments(String s) {
+        return blanked(s, false);
+    }
+
+    private static String blanked(String s, boolean strings) {
         StringBuilder out = new StringBuilder(s);
         int i = 0;
         while (i < s.length()) {
@@ -860,9 +974,11 @@ public final class ScriptRunner {
             } else if (s.startsWith("\"\"\"", i) || s.startsWith("'''", i)) {
                 int e = s.indexOf(s.substring(i, i + 3), i + 3);
                 int end = e < 0 ? s.length() : e + 3;
-                blank(out, i, end);
-                if (s.charAt(i) == '"') {
-                    keepInterpolation(s, out, i, end);
+                if (strings) {
+                    blank(out, i, end);
+                    if (s.charAt(i) == '"') {
+                        keepInterpolation(s, out, i, end);
+                    }
                 }
                 i = end;
             } else if (s.charAt(i) == '"' || s.charAt(i) == '\'') {
@@ -872,16 +988,39 @@ public final class ScriptRunner {
                     e += s.charAt(e) == '\\' ? 2 : 1;
                 }
                 int end = Math.min(e + 1, s.length());
-                blank(out, i, end);
-                if (q == '"') {
-                    keepInterpolation(s, out, i, end);
+                if (strings) {
+                    blank(out, i, end);
+                    if (q == '"') {
+                        keepInterpolation(s, out, i, end);
+                    }
                 }
                 i = end;
+            } else if (s.charAt(i) == '/') {
+                i = slashyEnd(s, i);
             } else {
                 i++;
             }
         }
         return out.toString();
+    }
+
+    /** After what a slash can only start a slashy string, not divide: an operator, an opening bracket, a keyword, a line's start. */
+    private static final java.util.regex.Pattern BEFORE_SLASHY =
+            java.util.regex.Pattern.compile("(?:^|[=(,\\[{:;!&|?~<>+\\n]|\\b(?:return|case|in|assert))[ \\t]*$");
+
+    /** The end of the slashy string that starts at {@code i}, on one line; the next character for a division. */
+    private static int slashyEnd(String s, int i) {
+        if (!BEFORE_SLASHY.matcher(s.substring(Math.max(0, i - 40), i)).find()) {
+            return i + 1;
+        }
+        for (int e = i + 1; e < s.length() && s.charAt(e) != '\n'; e++) {
+            if (s.charAt(e) == '\\') {
+                e++;
+            } else if (s.charAt(e) == '/') {
+                return e + 1;
+            }
+        }
+        return i + 1;
     }
 
     /**

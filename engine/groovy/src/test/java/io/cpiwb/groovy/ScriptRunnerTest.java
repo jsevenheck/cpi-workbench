@@ -557,6 +557,67 @@ class ScriptRunnerTest {
         }
     }
 
+    /** The lint hints of a run as "severity line: message"; the script may fail to compile, the hints come first. */
+    @SuppressWarnings("unchecked")
+    private static List<String> hints(String script) throws Exception {
+        return ((List<Object>) run(script, in("", List.of(), List.of()), null).get("diagnostics")).stream()
+                .map(o -> (Map<String, Object>) Json.parse(Json.write(o))).filter(d -> "lint".equals(d.get("code")))
+                .map(d -> d.get("severity") + " " + d.get("line") + ": " + d.get("message")).toList();
+    }
+
+    private static List<String> starting(List<String> hints, String start) {
+        return hints.stream().filter(h -> h.contains(start)).toList();
+    }
+
+    /** SAP's upgrade readiness guidelines (F71): the class groups and calls they name, once each, on 1.x and 2.x. */
+    @Test
+    void upgradeReadinessNamesUnsupportedClassesAndCalls() throws Exception {
+        List<String> h = hints("import groovy.sql.Sql\nimport org.apache.camel.Exchange\ndef processData(m) {\n"
+                + "  Sql a = null; Exchange e = null\n  def b = groovy.sql.Sql\n  net.sf.saxon.s9api.Processor p\n"
+                + "  if (!m) { System.exit(1) }\n  if (!m) { System . getProperty('x'); System.getenv('y'); System.getProperty('z') }\n"
+                + "  if (!m) { TimeZone.setDefault(null) }\n  m\n}");
+        assertEquals(1, starting(h, "warning 1: groovy.sql: ").size(), h::toString);
+        assertEquals(1, h.stream().filter(x -> x.contains("groovy.sql")).count(), h::toString);
+        assertEquals(1, starting(h, "warning 6: net.sf.saxon: ").size(), h::toString);
+        assertEquals(1, starting(h, "info 2: org.apache.camel: ").size(), h::toString);
+        assertEquals(1, starting(h, "warning 7: System.exit(): ").size(), h::toString);
+        assertEquals(1, starting(h, "System.getProperty(): ").size(), h::toString);
+        assertEquals(1, starting(h, "warning 8: System.getenv(): ").size(), h::toString);
+        assertEquals(1, starting(h, "warning 9: TimeZone.setDefault(): ").size(), h::toString);
+        // Text is no use, nor is a class whose name only ends like one.
+        List<String> none = hints("// org.quartz.Job, System.exit(0)\ndef processData(m) {\n  m.setBody('org.quartz.Job System.exit(0) println')\n"
+                + "  def x = my.org.quartz.Job\n  m\n}");
+        assertEquals(List.of(), none);
+    }
+
+    @Test
+    void consoleOutputAndResourcePathsAreHinted() throws Exception {
+        assertEquals(1, starting(hints("def processData(m) {\n  println 'a'\n  println('b')\n  m\n}"), "info 2: println: ").size());
+        assertEquals(1, starting(hints("def processData(m) {\n  System.out.println('a')\n  m\n}"), "info 2: System.out.println: ").size());
+        // Another object's println, a variable of that name and a function of the script's own are not the console.
+        assertEquals(List.of(), hints("def println(x) { }\ndef processData(m) {\n  def w = new StringWriter()\n"
+                + "  new PrintWriter(w).println('a')\n  def print = 1\n  m.setBody([print: 2].toString())\n  m\n}"));
+        assertEquals(1, starting(hints("// src/main/resources\ndef processData(m) {\n  def p = 'src/main/resources/xsd/a.xsd'\n  m\n}"),
+                "info 3: src/main/resources: ").size());
+        assertEquals(List.of(), hints("// src/main/resources\ndef processData(m) { m }"));
+    }
+
+    @Test
+    void unusedImportsAreHintedOnce() throws Exception {
+        List<String> h = hints("import java.util.HashMap;\nimport java.util.regex.Pattern\nimport java.util.regex.Pattern\n"
+                + "import java.time.LocalDate as Day\nimport java.util.UUID\n"
+                + "def processData(m) {\n  Pattern p = null // HashMap\n  m.setBody('UUID')\n  m\n}");
+        assertEquals(1, h.size(), h::toString);
+        assertTrue(h.get(0).startsWith("info 1: Unused imports: java.util.HashMap (line 1), java.util.regex.Pattern (line 3, repeated), "
+                + "java.time.LocalDate as Day (line 4), java.util.UUID (line 5). "), h::toString);
+        // Used in an annotation, a GString (with and without braces), a cast, after a slashy string, or as a property of a static getter.
+        assertEquals(List.of(), hints("import groovy.transform.Field; import java.util.regex.Pattern\nimport java.time.LocalDate as Day\n"
+                + "import static java.lang.Math.PI\nimport static java.lang.Integer.MAX_VALUE\nimport static java.util.Locale.getDefault\n"
+                + "import java.util.UUID\n@Field int n = 1\ndef processData(m) {\n  m.setBody(\"$PI ${MAX_VALUE} ${default}\".toString())\n"
+                + "  def u = m.toString() =~ /https?:\\/\\/it's/; Day d = null\n  def q = 'a'.replaceAll(/\\/\\/ \"/, ''); UUID w = null\n"
+                + "  def x = (Pattern) null; def y = 6 / 2 / 1\n  m\n}".replace("${default}", "")));
+    }
+
     /** default before a case: Groovy 3 and later refuse it, so 1.x hints; strings, comments and nested brackets do not count. */
     @Test
     void aDefaultBeforeACaseIsFound() throws Exception {

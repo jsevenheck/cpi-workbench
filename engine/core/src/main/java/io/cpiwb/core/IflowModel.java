@@ -65,7 +65,9 @@ public final class IflowModel {
         List<Object> flows = new ArrayList<>();
         Map<String, String> pools = new LinkedHashMap<>(); // process id -> participant id
         String name = file.getFileName().toString().replaceFirst("\\.iflw$", "");
+        String allowedHeaders = null; // the iFlow's runtime configuration, Allowed Header(s) (F70)
         for (Element collab : children(root, "collaboration")) {
+            allowedHeaders = props(collab).getOrDefault("allowedHeaderList", allowedHeaders);
             for (Element p : children(collab, "participant")) {
                 String type = p.getAttributeNS("http:///com.sap.ifl.model/Ifl.xsd", "type");
                 if (type.isEmpty()) {
@@ -96,7 +98,7 @@ public final class IflowModel {
             elements(process, id, processes, nodes, flows, bounds, waypoints, maxValue);
         }
         return Json.o().with("name", name).with("processes", processes).with("nodes", nodes).with("flows", flows)
-                .with("hasLayout", !bounds.isEmpty());
+                .with("hasLayout", !bounds.isEmpty()).with("allowedHeaders", allowedHeaders);
     }
 
     private static void elements(Element container, String process, List<Object> processes, List<Object> nodes,

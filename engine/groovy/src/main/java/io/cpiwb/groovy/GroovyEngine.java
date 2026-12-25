@@ -23,7 +23,7 @@ public final class GroovyEngine implements RpcHandler {
     }
 
 
-    public static final String VERSION = "0.10.0";
+    public static final String VERSION = "0.11.0";
 
     private final ScriptRunner runner;
     private final SimpleStep simple = new SimpleStep();

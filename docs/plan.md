@@ -561,7 +561,7 @@ what the app already imports, by stage:
 * **Taken in a fourth step (0.10.0):** names an XPath reads as `$name`, only where CPI is known to resolve them
   (F39): Content Modifier XPath rows, Filter and Router XML conditions. Splitter and Gather lack that evidence, and
   the key of a Message Digest's filter is unknown (F62).
-* **Taken in a fifth step (Unreleased):** whether a ProcessDirect caller's headers and properties arrive (F70), shown at names
+* **Taken in a fifth step (0.11.0):** whether a ProcessDirect caller's headers and properties arrive (F70), shown at names
   that are *not set here*; computed by `IflowIndex` for the tab and MCP alike. Also the headers and properties that
   Message Mapping steps read and set (F72): without them a name used only in a mapping looked unused.
 * **Open, previously not taken:** a Markdown document per iFlow and a diff of two exports of one iFlow (the 0.6.0

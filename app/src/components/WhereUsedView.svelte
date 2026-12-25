@@ -193,6 +193,7 @@
           setting and the scripts' <code>getHeader</code>, <code>setHeader</code>, <code>getProperty</code>,
           <code>setProperty</code> calls with a literal name set or read each name; <code>$name</code> in the XPath
           of a Content Modifier row, Filter or Router condition reads the header, else the property, so it is listed as a property only when this iFlow sets just a property of that name.
+          A Message Mapping reads the constant names it gives to <code>getHeader</code>, <code>getProperty</code> and its custom functions.
           Scripts are read as text: a name built at
           run time is missing, a call in a comment counts. <b>Not set here</b>: read, but no step of this iFlow sets it.
           If an imported iFlow that calls it through ProcessDirect does, that one is named, with whether the value arrives:

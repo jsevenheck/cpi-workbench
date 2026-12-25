@@ -201,8 +201,8 @@ public final class IflowIndex {
      * {@code getProperty}, {@code setProperty} and {@code getHeaders().get} calls (and their property forms). Scripts are read as text, not
      * compiled (that could run code): a name built at run time is not found, and a call in a comment is. An
      * XPath's {@code $name} is a read too, where CPI is known to resolve it (F39): Content Modifier XPath rows, Filter
-     * and Router XML conditions. A name read and not set may come from the sender, an adapter, the
-     * runtime or a calling iFlow ({@code notSet}). Scripts that could not be read go to {@code unread}.
+     * and Router XML conditions. A Message Mapping's are read by {@link MappingVariables}. A name read and not set may
+     * come from the sender, an adapter, the runtime or a calling iFlow ({@code notSet}). Scripts and mappings that could not be read (in full) go to {@code unread}.
      */
     @SuppressWarnings("unchecked")
     static List<Object> variables(Path projectRoot, IflowEntries e, Properties values, List<Object> unread) {
@@ -310,6 +310,19 @@ public final class IflowIndex {
                 while (map.find()) {
                     use(variable.apply(map.group(1).equals("Headers") ? "header" : "property", map.group(3)), "reads",
                             id, id, stepName, fileName + ": get" + map.group(1) + "().get");
+                }
+            } else if ("mmap".equals(step.get("type"))) {
+                String file = step.get("file") == null ? "Message Mapping" : String.valueOf(step.get("file"));
+                if (!Boolean.TRUE.equals(step.get("fileFound"))) {
+                    unread.add(Json.o().with("file", file).with("step", stepName).with("error", "not in the project"));
+                    continue;
+                }
+                MappingVariables.Result mapping = MappingVariables.read(projectRoot, file, (List<Object>) step.get("scripts"));
+                for (MappingVariables.Use u : mapping.uses()) {
+                    use(variable.apply(u.kind(), u.name()), u.list(), id, id, stepName, u.how());
+                }
+                for (MappingVariables.Problem x : mapping.problems()) {
+                    unread.add(Json.o().with("file", x.file()).with("step", stepName).with("error", x.error()));
                 }
             }
         }

@@ -222,6 +222,10 @@ come with the app; **Save** asks where to keep them, once a project is open. As 
     any other setting (found as text, also where an adapter does not evaluate them), the
     scripts' `getHeader`, `setHeader`, `getProperty` and `setProperty` calls with a literal name, and `$name` in the
     XPath of a Content Modifier row, a Filter or a Router's XML condition (other steps' XPaths are not read for it).
+    A **Message Mapping** step's `.mmap` is read too, not run: the names its Constants give to `getHeader` and `getProperty`,
+    and what its custom functions read and set, by a literal name in their script or by a parameter that gets a Constant.
+    A name that cannot be followed (it comes from the message, is put together, or goes through a second function) and a
+    missing script are listed below the table as *Not read*. Mapping files that no step uses are left out.
     Camel reads an XPath's `$name` as the header, else the exchange property, which is known only at run time: it is
     listed as a property when the iFlow sets only a property of that name, else as a header. Scripts are read as
     text, not run: a name built at run time is missing and a call in a comment counts. *Not set here* marks a name

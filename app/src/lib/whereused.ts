@@ -69,7 +69,7 @@ export interface IndexedIflow {
   entries: IndexEntry[];
   parameters: Parameter[];
   variables?: Variable[];
-  /** Script files the variables could not read. */
+  /** Scripts and Message Mappings the variables could not read, or not in full. */
   scriptsUnread?: { file: string; step: string | null; error: string }[];
 }
 

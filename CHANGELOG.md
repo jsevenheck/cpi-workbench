@@ -22,6 +22,10 @@ of its version.
 
 ### Fixed
 
+- **Where used: headers and properties in Message Mappings.** A name that only a Message Mapping step reads was listed
+  without a reader or not at all, so it looked unused. The names a mapping gives to `getHeader`, `getProperty` and its
+  custom functions now count, as do those its functions set; what cannot be followed is listed as *Not read*. The same in
+  MCP's `iflow_where_used`.
 - **Groovy lint: quotes and `//` in a slashy string** (`/https?:\/\//`) no longer hide the rest of the line from the hints.
 
 ## [0.10.0] - 2026-12-23

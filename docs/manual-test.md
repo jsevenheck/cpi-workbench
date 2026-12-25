@@ -95,6 +95,7 @@ The first run starts the Java engines and can take a few seconds.
 | # | Step | Expected |
 |---|---|---|
 | 2.12 | XSD: `schemas/salesorder.xsd` against the output of 2.2 | Valid. Break an element → an error with its line. |
+| 2.12c | Save a copy of a mapping under a name with a space and an umlaut (`mappings/Prüfung 1.xsl`), break an XPath in it | The error is marked in the editor. **↻** and reopening the project still list the file. |
 | 2.12b | XSD: `inputs/order.xml` as document, **Derive from XML…**, leave the field empty, **OK**; **▶ Run**; then derive again with `inputs/orders.xml` in the field | *Draft from 1 sample* with the warning that everything is required; the schema is unsaved, `Item` has `maxOccurs="unbounded"`, `price` is `xs:decimal`. Run: Valid. The second time the app asks before discarding the draft, then says *No draft* (another namespace) and leaves the schema as it is. |
 | 2.13 | XPath on `inputs/order.xml`, once 3.1, once 1.0 | A result appears. |
 | 2.13a | XPath `//Item/@sku`; click a result's ↗; cursor on a `qty` attribute → **XPath at cursor** → *This node*; then ↑ in the field | Both `sku` attributes are marked; ↗ selects one; the field gets `/Order/Items/Item[2]/@qty` (also in the clipboard) and runs; ↑ brings `//Item/@sku` back. |

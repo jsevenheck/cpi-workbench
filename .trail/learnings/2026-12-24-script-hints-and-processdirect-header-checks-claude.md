@@ -3,7 +3,7 @@ title: "Script hints and ProcessDirect header checks say only what SAP's public 
 author: Claude
 date: 2026-12-24
 branch: claude/pensive-hypatia-b1humy
-cost: { minutes: 36, tokens: 1185158 }
+cost: { minutes: 66, tokens: 2110068 }
 id: l-facef385
 scope: repo
 status: active
@@ -30,6 +30,10 @@ touches:
 - Unused imports are one hint per script, not one per line: SAP's own script template imports java.util.HashMap, so nearly every script has one.
 The user asked (2026-12-24) for a critical check whether a read-only Message Mapping view makes sense. It does not for now: the format can be read, but in SAP's 141 public mappings only about 3 % of the target fields hold a function, the rest is mostly same-name copies, and the tenant's editor already shows and simulates them. The check found a real gap instead, which the user then asked to close: Where used ignored mappings, so a header or property read only in a mapping looked unused (39 of 53 such names in SAP's exports).
 In the code: `MappingVariables.java`, called by `IflowIndex.variables`; evidence F72 / S59 in `docs/plan.md`. A name that cannot be followed is listed as *Not read* rather than left out.
+- The user, 2026-12-24/25: no new features before the app has been used for a while; the release after 0.10.0 gets a full check of the whole app, and what it finds is fixed in that release.
+- Code and data files lose a leading byte order mark, message bodies keep it: a script on a tenant would see it in the body, and nobody has checked what CPI does with it.
+- A schema with errors of its own rules is refused, although Java's factory carries on when an error handler only collects. That limit of 5,000 nodes in Java's parser is explained, not lifted: whether a tenant has it is unknown.
+- What found the bugs was running all of SAP's public exports, scripts and schemas through the engines and comparing, more than reading the code: ZIP entries without compression, byte order marks, schemas with errors.
 
 ## Watch out
 - help.sap.com pages are empty to a fetcher and SAP Community answers 403. The same SAP Help pages are readable as Markdown in the public GitHub repository SAP-docs/btp-integration-suite (docs/ci/index.md is the index).
@@ -38,7 +42,13 @@ In the code: `MappingVariables.java`, called by `IflowIndex.variables`; evidence
 In the code: ScriptRunner.upgradeReadiness, IflowIndex.fromCallers and headerCrosses, docs/plan.md F70, F71, Q-PD1, S58.
 The same elements come with and without the namespace `urn:sap-com:xi`; a reader that ignores this silently misses most files (the first statistics were wrong for that reason). Four files keep the content as a ZIP in a ZIP, Base64 partly without padding.
 `cargo test` without staged sidecars needs `TAURI_CONFIG='{"bundle":{"externalBin":[],"resources":[]}}'`.
+- An engine started under Linux without a UTF-8 locale cannot name a file with an umlaut, and one such file fails the whole project list. The shell sets one; engines started by hand for the browser tests need LC_ALL=C.UTF-8.
+- An error's file name from the XML engines is a URI: compare it decoded, or names with spaces and umlauts never match.
+- The slow-upload test of the HTTP server can fail when Maven runs beside other heavy jobs; alone it passes.
+
+In the code: IflowImport.stage, TextFiles.withoutBom, XsdStep, namesFile in app/src/lib/paths.ts, utf8_locale in app/src-tauri/src/engine.rs.
 
 ## Tried and ruled out
 Claiming a market gap ("no tool reads .mmap offline"): a GitHub code search for `UsedFuncLib` shows several projects with a parser of their own.
 Counting mapping files without looking at the steps: 16 mappings in the exports are used by no step, so 9 names first counted as missing are rightly not listed.
+- Checking ZIP duplicates while unpacking through java.util.zip.ZipFile: it finds data by entry name, so the first of two equal names gets the other's bytes and fails as a checksum error. The names are checked before anything is read.

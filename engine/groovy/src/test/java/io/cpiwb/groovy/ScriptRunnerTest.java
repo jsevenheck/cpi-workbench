@@ -815,4 +815,24 @@ class ScriptRunnerTest {
                 Json.o().with("script", Json.o().with("path", "link.groovy")).with("baseDir", project.toString()).with("input", Json.o())));
         assertTrue(e.getMessage().contains("symbolic link"), e.getMessage());
     }
+
+    /** A script and a platform file may start with a byte order mark; the message body keeps its own. */
+    @Test
+    void aByteOrderMarkIsNotPartOfAScriptOrPlatformFile(@TempDir Path tmp) throws Exception {
+        String s = "\uFEFF" + IMPORT + "import com.sap.it.api.ITApiFactory\nimport com.sap.it.api.mapping.ValueMappingApi\n"
+                + "def Message processData(Message message) {\n"
+                + "  def v = ITApiFactory.getService(ValueMappingApi.class, null).getMappedValue('A', 'I', '1', 'B', 'J')\n"
+                + "  message.setHeader('v', v)\n  message.setHeader('n', message.getBody(String.class).length())\n  return message\n}\n";
+        Files.createDirectories(tmp.resolve("platform"));
+        Files.writeString(tmp.resolve("platform/value-mappings.json"), "\uFEFF[{\"sourceAgency\":\"A\",\"sourceIdentifier\":\"I\","
+                + "\"sourceValue\":\"1\",\"targetAgency\":\"B\",\"targetIdentifier\":\"J\",\"targetValue\":\"one\"}]");
+        Files.writeString(tmp.resolve("s.groovy"), s);
+        for (Map<String, Object> script : List.of(Json.o().with("content", s).with("path", "s.groovy"), Json.o().with("path", "s.groovy"))) {
+            Map<String, Object> r = (Map<String, Object>) ENGINE.call("groovy.run", Json.o().with("script", script)
+                    .with("baseDir", tmp.toString()).with("input", in("\uFEFFx", List.of(), List.of())));
+            assertTrue(Json.bool(r, "ok", false), () -> Json.write(r));
+            assertEquals("one", entry(r, "headers", "v").get("value"));
+            assertEquals("2", String.valueOf(entry(r, "headers", "n").get("value")));
+        }
+    }
 }

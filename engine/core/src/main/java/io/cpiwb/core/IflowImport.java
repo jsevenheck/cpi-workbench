@@ -20,11 +20,12 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.Properties;
 import java.util.stream.Stream;
+import java.util.zip.CheckedInputStream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
-import java.util.zip.ZipInputStream;
 
 /**
  * Imports an exported iFlow (zip) into the project and lists its Groovy Script and XSLT Mapping
@@ -119,33 +120,38 @@ public final class IflowImport {
 
     /** Unpack and verify the archive without touching any project destination. */
     static Staged stage(Path zip, Path staging, String name, ImportBudget budget) throws IOException {
-        String n = name == null || name.isBlank() ? zip.getFileName().toString().replaceFirst("\\.zip$", "") : name;
+        String n = name == null || name.isBlank() ? zip.getFileName().toString().replaceFirst("(?i)\\.zip$", "") : name;
         String folder = folderName(n);
-        int entries;
-        try (ZipFile central = new ZipFile(zip.toFile())) {
-            entries = central.size();
-            budget.entries(entries);
-        }
         Path dir = Files.createTempDirectory(staging, "artifact-");
         int files = 0;
         // Each written entry by its normalized name, to name the earlier one when two entries land on one file.
         Map<String, String> written = new java.util.HashMap<>();
-        try (ZipInputStream in = new ZipInputStream(Files.newInputStream(zip))) {
-            ZipEntry e;
-            while ((e = in.getNextEntry()) != null) {
-                if (--entries < 0) throw new IOException("ZIP entry count disagrees with its directory.");
+        // Read through the archive's directory: a ZipInputStream refuses uncompressed entries whose size follows the
+        // data, which is a valid ZIP that some tools write.
+        try (ZipFile archive = new ZipFile(zip.toFile())) {
+            budget.entries(archive.size());
+            List<ZipEntry> all = new ArrayList<>(java.util.Collections.list(archive.entries()));
+            // Before reading any: ZipFile finds the data by the entry's name, so one of two entries gets the other's.
+            Set<String> names = new java.util.HashSet<>();
+            for (ZipEntry e : all) {
+                if (!names.add(e.getName()) && !e.isDirectory()) {
+                    throw duplicate(e.getName(), e.getName(), null);
+                }
+            }
+            for (ZipEntry e : all) {
                 Path out = dir.resolve(e.getName()).normalize();
                 if (!out.startsWith(dir) || out.equals(dir) || Path.of(e.getName()).isAbsolute()) {
                     throw new IOException("Zip entry outside the target folder: " + e.getName());
                 }
-                InputStream content = budget.bounded(in);
                 try {
                     if (e.isDirectory()) {
                         Files.createDirectories(out);
-                        content.transferTo(OutputStream.nullOutputStream());
                     } else {
                         Files.createDirectories(out.getParent());
-                        Files.copy(content, out); // stage is empty; duplicate file names are an error
+                        try (CheckedInputStream content = ArtifactImport.checkedStream(archive, e, budget)) {
+                            Files.copy(content, out); // stage is empty; duplicate file names are an error
+                            ArtifactImport.checkCrc(e, content);
+                        }
                         files++;
                     }
                 } catch (java.nio.file.FileAlreadyExistsException clash) {
@@ -154,7 +160,6 @@ public final class IflowImport {
                 written.putIfAbsent(key(dir, out), e.getName());
             }
         }
-        if (entries != 0) throw new IOException("ZIP entry count disagrees with its directory.");
         try (Stream<Path> paths = Files.walk(dir)) {
             return new Staged(folder, dir, paths.filter(p -> !p.equals(dir)).sorted().toList(), files);
         }

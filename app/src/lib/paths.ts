@@ -20,7 +20,7 @@ export function isArchive(path: string): boolean {
 
 /** Files the sidebar lists: what a tab opens, and archives for a Decoder. */
 export function shownInTree(path: string): boolean {
-  return /\.(xsl|xslt|xsd|xml|json|groovy|txt|csv)$/i.test(path) || isArchive(path);
+  return /\.(xsl|xslt|xsd|xml|json|groovy|gsh|txt|csv)$/i.test(path) || isArchive(path);
 }
 
 /** `rel` relative to `dir`, as a project path; above the project root it keeps its leading `..` parts. */
@@ -38,4 +38,19 @@ export function projectPath(dir: string, rel: string): string {
     } else if (p !== '.' && p !== '') parts.push(p);
   }
   return [...Array(up).fill('..'), ...parts].join('/');
+}
+
+/**
+ * Whether a diagnostic's `systemId` (a URI such as file:///…/m%C3%A4p%20a.xsl or cpiwb:/map.xsl) names the project
+ * file `path`. `files` are the project's paths: with lib/map.xsl among them, …/lib/map.xsl is not map.xsl.
+ */
+export function namesFile(systemId: string, path: string, files: string[] = []): boolean {
+  let name = systemId;
+  try {
+    name = decodeURIComponent(systemId);
+  } catch {
+    // A stray % (no escape): compare it as written.
+  }
+  const is = (p: string) => name === p || name.endsWith('/' + p);
+  return is(path) && !files.some((f) => f.length > path.length && f.endsWith('/' + path) && is(f));
 }

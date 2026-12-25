@@ -45,7 +45,7 @@ public final class Diagnostic {
 
     public Map<String, Object> toJson() {
         Json.Obj o = Json.o()
-                .with("severity", severity.name().toLowerCase())
+                .with("severity", severity.name().toLowerCase(java.util.Locale.ROOT))
                 .with("message", message);
         if (code != null) {
             o.with("code", code);

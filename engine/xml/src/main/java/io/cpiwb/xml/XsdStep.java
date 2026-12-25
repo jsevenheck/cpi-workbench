@@ -3,6 +3,7 @@ package io.cpiwb.xml;
 import io.cpiwb.core.Diagnostic;
 import io.cpiwb.core.Json;
 import io.cpiwb.core.SimExchange;
+import io.cpiwb.core.TextFiles;
 import org.xml.sax.ErrorHandler;
 import org.xml.sax.SAXException;
 import org.xml.sax.SAXParseException;
@@ -46,13 +47,18 @@ public final class XsdStep {
         Json.Obj result = Json.o();
         try {
             String content = schemaRef.get("content") != null
-                    ? Json.str(schemaRef, "content", "") : resolver.load(systemId);
+                    ? TextFiles.withoutBom(Json.str(schemaRef, "content", "")) : resolver.load(systemId);
             SchemaFactory sf = SchemaFactory.newDefaultInstance();
             sf.setResourceResolver(resolver);
             sf.setErrorHandler(new Collector(schemaDiags, "schema"));
             StreamSource xsd = new StreamSource(new StringReader(content));
             xsd.setSystemId(systemId);
             Schema schema = sf.newSchema(xsd);
+            if (schemaDiags.stream().anyMatch(d -> d.getSeverity() == Diagnostic.Severity.ERROR)) {
+                // The collector lets the factory go on and report every error. Without one, a factory throws on the
+                // first (JAXP, SchemaFactory.setErrorHandler): a schema with errors validates nothing.
+                throw new SAXException("the schema has errors");
+            }
 
             Validator v = schema.newValidator();
             v.setResourceResolver(resolver);
@@ -74,6 +80,12 @@ public final class XsdStep {
         } catch (SAXException | javax.xml.transform.TransformerException | IllegalStateException e) {
             if (schemaDiags.stream().noneMatch(d -> d.getSeverity() == Diagnostic.Severity.ERROR)) {
                 schemaDiags.add(Diagnostic.error("Schema cannot be loaded: " + e.getMessage()));
+            }
+            if (schemaDiags.stream().anyMatch(d -> d.getMessage().contains("5,000 nodes"))) {
+                schemaDiags.add(Diagnostic.info("Java's XML parser refuses a content model this large by default "
+                        + "(a maxOccurs in the thousands, as in some IDoc schemas; its limit maxOccurLimit). Whether a "
+                        + "tenant's XML Validator has the same limit is not verified (docs/plan.md Q-V1). To validate "
+                        + "here, set that maxOccurs to unbounded in a copy of the schema."));
             }
             result.with("ok", false).with("failedPhase", "schema").with("valid", false);
         } catch (IOException e) {

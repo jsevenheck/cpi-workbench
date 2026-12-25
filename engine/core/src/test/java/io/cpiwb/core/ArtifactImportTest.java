@@ -390,4 +390,12 @@ class ArtifactImportTest {
                 () -> ArtifactImport.importZip(Files.writeString(tmp.resolve("n.zip"), "no zip"), project, null, false))
                 .getMessage().contains("Not a zip"));
     }
+
+    @Test
+    void aTableThatStartsWithAByteOrderMarkIsRead(@TempDir Path tmp) throws Exception {
+        Path project = Files.createDirectories(tmp.resolve("project/platform")).getParent();
+        Files.writeString(project.resolve(ValueMappingImport.FILE), "\uFEFF[]");
+        ArtifactImport.importZip(Files.write(tmp.resolve("VM.zip"), valueMappingZip(VM)), project, null, false);
+        assertEquals("LEAD", lookup((List<Object>) Json.parse(Files.readString(project.resolve(ValueMappingImport.FILE))), "Red", "R1", "Blue"));
+    }
 }

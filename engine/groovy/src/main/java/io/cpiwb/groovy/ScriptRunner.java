@@ -10,6 +10,7 @@ import groovy.lang.Script;
 import io.cpiwb.core.Diagnostic;
 import io.cpiwb.core.Json;
 import io.cpiwb.core.SimExchange;
+import io.cpiwb.core.TextFiles;
 import io.cpiwb.core.TypedValue;
 import io.cpiwb.groovy.camel.Exchanges;
 import org.apache.camel.Exchange;
@@ -79,8 +80,8 @@ public final class ScriptRunner {
         String baseDirStr = Json.str(req, "baseDir", null);
         Path baseDir = baseDirStr == null || baseDirStr.isBlank() ? null : Path.of(baseDirStr).toAbsolutePath().normalize();
         String path = Json.str(scriptRef, "path", "script.groovy");
-        String source = scriptRef.get("content") != null ? Json.str(scriptRef, "content", "")
-                : Files.readString(project(baseDir, path), StandardCharsets.UTF_8);
+        String source = scriptRef.get("content") != null ? TextFiles.withoutBom(Json.str(scriptRef, "content", ""))
+                : TextFiles.readSource(project(baseDir, path));
         String function = Json.str(req, "function", "processData");
         Map<String, Object> options = Json.obj(req, "options");
 
@@ -1105,7 +1106,7 @@ public final class ScriptRunner {
                 Path file = baseDir.resolve("platform").resolve(f[1]);
                 if (Files.isRegularFile(file)) {
                     try {
-                        out.put(f[0], Json.parse(Files.readString(file, StandardCharsets.UTF_8)));
+                        out.put(f[0], Json.parse(TextFiles.readSource(file)));
                     } catch (RuntimeException e) {
                         throw new IllegalArgumentException("platform/" + f[1] + ": " + e.getMessage(), e);
                     }

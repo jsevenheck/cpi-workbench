@@ -199,11 +199,11 @@ public final class ArtifactImport {
         }
     }
 
-    private static CheckedInputStream checkedStream(ZipFile z, ZipEntry entry, ImportBudget budget) throws IOException {
+    static CheckedInputStream checkedStream(ZipFile z, ZipEntry entry, ImportBudget budget) throws IOException {
         return new CheckedInputStream(budget.bounded(z.getInputStream(entry)), new CRC32());
     }
 
-    private static void checkCrc(ZipEntry entry, CheckedInputStream in) throws IOException {
+    static void checkCrc(ZipEntry entry, CheckedInputStream in) throws IOException {
         if (entry.getCrc() != in.getChecksum().getValue()) {
             throw new IOException("ZIP checksum mismatch: " + entry.getName());
         }

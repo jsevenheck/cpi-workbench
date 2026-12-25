@@ -752,6 +752,11 @@ fn project_info(server: &Server, args: &Args) -> Result<Value, String> {
     if files.len() > MAX_FILES {
         info["filesTruncated"] = json!(files.len());
     }
+    // The engine lists so many files and folders at most; the ones beyond are not in the count above either.
+    if let Some(total) = listing["filesTotal"].as_u64().filter(|t| *t > listing["files"].as_array().map_or(0, |f| f.len() as u64)) {
+        info["filesNote"] = json!(format!("The project has {total} files and folders; only the first {} were read for this \
+            list. A file that is not listed can still be named by its path.", listing["files"].as_array().map_or(0, Vec::len)));
+    }
     info["files"] = Value::Array(files.into_iter().take(MAX_FILES).collect());
     if info.get("summary").is_none() {
         info["iflowSteps"] = Value::Array(steps);

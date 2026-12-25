@@ -156,7 +156,7 @@ public final class GroovyEngine implements RpcHandler {
             }
             Path file = dir.resolve(ref.toString()).normalize();
             params.put("script", Json.o().with("path", root.relativize(file).toString().replace('\\', '/'))
-                    .with("content", io.cpiwb.core.TextFiles.read(file)));
+                    .with("content", io.cpiwb.core.TextFiles.readSource(file)));
             params.put("baseDir", root.toString());
             if (tc.get("function") != null) {
                 params.put("function", tc.get("function"));

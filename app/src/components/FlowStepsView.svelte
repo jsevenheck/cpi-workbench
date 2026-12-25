@@ -88,6 +88,11 @@
   function addRoute() {
     flow.router.routes = [...flow.router.routes, { name: 'Route ' + (flow.router.routes.length + 1), expressionType: 'nonxml', condition: '', default: false }];
   }
+  function removeRoute(i: number) {
+    flow.router.routes = flow.router.routes.filter((_, j) => j !== i);
+    // The result lists the routes by position: the others would show their neighbour's.
+    flow.routerResult = null;
+  }
   function setDefault(i: number) {
     flow.router.routes = flow.router.routes.map((r, j) => ({ ...r, default: i === j }));
   }
@@ -347,7 +352,7 @@
                 <td><input class="mono" bind:value={r.condition} aria-label="Condition" disabled={r.default}
                   placeholder={r.default ? '' : r.expressionType === 'xml' ? "/Order/@id = '4711'" : "${header.SenderId} = '1'"} /></td>
                 <td><input type="radio" name="default-route" checked={r.default} onchange={() => setDefault(i)} aria-label="Default route" /></td>
-                <td><button class="icon" onclick={() => (flow.router.routes = flow.router.routes.filter((_, j) => j !== i))} aria-label="Remove route">✕</button></td>
+                <td><button class="icon" onclick={() => removeRoute(i)} aria-label="Remove route">✕</button></td>
               </tr>
             {/each}
           </tbody>

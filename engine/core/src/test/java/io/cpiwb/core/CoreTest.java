@@ -562,4 +562,22 @@ class CoreTest {
         assertTrue(Files.isRegularFile(Path.of(c.get(0))), c.get(0));
         assertEquals("7777", new Cli.Args(c.subList(c.size() - 4, c.size()).toArray(new String[0])).get("--http"));
     }
+
+    @Test
+    void aCaseFileMayStartWithAByteOrderMark(@TempDir Path tmp) throws Exception {
+        Files.writeString(tmp.resolve("case.json"), "\uFEFF{\"step\":\"xslt\",\"profile\":\"groovy-1.x\"}");
+        TestRunner.CaseResult r = new TestRunner(null, "saxon-he-9.9").run(tmp.resolve("case.json"));
+        assertEquals("skipped", r.status, r.messages.toString());
+    }
+
+    /** A project beyond the limit names how many entries it has: the list is cut, not silently. */
+    @Test
+    void aCutFileListSaysHowManyThereAre(@TempDir Path tmp) throws Exception {
+        for (int i = 0; i < ProjectFiles.MAX_LISTED + 3; i++) {
+            Files.createFile(tmp.resolve("f" + i + ".txt"));
+        }
+        Map<String, Object> r = new ProjectFiles().open(Map.of("dir", tmp.toString()));
+        assertEquals(ProjectFiles.MAX_LISTED, ((List<?>) r.get("files")).size());
+        assertEquals(ProjectFiles.MAX_LISTED + 3, r.get("filesTotal"));
+    }
 }

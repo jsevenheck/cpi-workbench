@@ -27,6 +27,25 @@ of its version.
   custom functions now count, as do those its functions set; what cannot be followed is listed as *Not read*. The same in
   MCP's `iflow_where_used`.
 - **Groovy lint: quotes and `//` in a slashy string** (`/https?:\/\//`) no longer hide the rest of the line from the hints.
+- **Import of ZIP files with uncompressed entries.** Some tools write entries whose size follows the data; the import
+  refused such an export (*only DEFLATED entries can have EXT descriptor*).
+- **Files that start with a byte order mark**, as some Windows editors save UTF-8. Stylesheets and their includes,
+  schemas, scripts and `platform/` files failed with *Content is not allowed in prolog* or an unexpected character. A
+  message body keeps its mark.
+- **XSD: a schema with errors is refused.** Errors of the schema's own rules (such as an attribute that is not
+  allowed) were listed, but the document could still be *Valid*. An included file that cannot be read without a project
+  now says so instead of *blocked (the simulator works offline)*, and Java's limit on a large `maxOccurs` is named as that.
+- **Error marks in the editor.** A mapping with a space or an umlaut in its name got none, and an error in an included
+  schema was marked in the open one.
+- **XPath 1.0 numbers** are written as XPath does: `10000000000` and `0.0001`, not `1.0E10` and `1.0E-4`.
+- **Rename and Copy of an archive** (`.zip`, `.gz`) work; before, the app refused it as no text. Every file is now copied
+  byte for byte. An input that was open under the old name follows the rename.
+- **File list:** `.gsh` scripts are shown, *↻* reports a list that cannot be read, and a project with more than 5,000 files
+  and folders says that the rest is not listed (also in MCP's `project_info`).
+- **Router:** after a route was removed, the result showed the remaining routes with their neighbours' outcome.
+- **The computer's language** no longer changes a setting: on a Turkish system, *Integer* was an unknown Value Type.
+- **Linux: file names with umlauts** when the app or the MCP server is started without a UTF-8 locale, as some MCP
+  clients do: one such name made the project's file list fail.
 
 ## [0.10.0] - 2026-12-23
 

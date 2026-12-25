@@ -45,7 +45,8 @@ final class XsdInfer {
     private static final Pattern DATE_TIME = Pattern.compile("(?!0000)[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})?");
 
     /** Request: {@code {"samples": ["<Order>…</Order>", …]}}; the names say where each sample came from. */
-    Map<String, Object> run(List<String> samples, List<String> names) {
+    Map<String, Object> run(List<String> given, List<String> names) {
+        List<String> samples = given.stream().map(io.cpiwb.core.TextFiles::withoutBom).toList();
         long t0 = System.nanoTime();
         List<Diagnostic> diags = new ArrayList<>();
         Json.Obj result = Json.o().with("samples", samples.size());

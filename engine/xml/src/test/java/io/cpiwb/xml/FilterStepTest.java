@@ -96,4 +96,15 @@ class FilterStepTest {
         assertTrue(Json.arr(simple, "diagnostics").toString().contains("UnsupportedInSimulator"));
         assertEquals("", body(filter("//planet", "nodelist", STARS)));
     }
+
+    @Test
+    void theComputersLanguageDoesNotChangeTheValueType() {
+        java.util.Locale before = java.util.Locale.getDefault();
+        try {
+            java.util.Locale.setDefault(java.util.Locale.forLanguageTag("tr-TR"));
+            assertEquals("4", body(filter("count(//star)", "INTEGER", STARS)));
+        } finally {
+            java.util.Locale.setDefault(before);
+        }
+    }
 }

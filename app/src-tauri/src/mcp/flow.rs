@@ -70,7 +70,7 @@ pub fn run(server: &Server, args: &Args) -> Result<Value, String> {
         let missing = defaulted(&kind, &config);
         if !missing.is_empty() {
             result["step"]["defaulted"] = json!(missing);
-            result["step"]["defaultedNote"] = json!(format!("Not in the iFlow, so the default was used (an assumption:                 whether CPI does the same is not known): {}.", missing.join(", ")));
+            result["step"]["defaultedNote"] = json!(format!("Not in the iFlow, so the default was used (an assumption: whether CPI does the same is not known): {}.", missing.join(", ")));
         }
     }
     Ok(result)

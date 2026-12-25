@@ -364,4 +364,38 @@ class IflowImportTest {
         assertFalse(split.containsKey("expressionType"));
         assertEquals("/a", split.get("expression"));
     }
+
+    /** A ZIP with one entry that is stored (not compressed) and has its size only after the data, as some tools write. */
+    private static byte[] storedWithDescriptor(String entry, byte[] data, long crcToWrite) {
+        byte[] name = entry.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        java.nio.ByteBuffer b = java.nio.ByteBuffer.allocate(200 + 2 * name.length + data.length)
+                .order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        b.putInt(0x04034b50).putShort((short) 20).putShort((short) 0x808).putShort((short) 0).putInt(0)
+                .putInt(0).putInt(0).putInt(0).putShort((short) name.length).putShort((short) 0).put(name).put(data);
+        b.putInt(0x08074b50).putInt((int) crcToWrite).putInt(data.length).putInt(data.length);
+        int central = b.position();
+        b.putInt(0x02014b50).putShort((short) 20).putShort((short) 20).putShort((short) 0x808).putShort((short) 0).putInt(0)
+                .putInt((int) crcToWrite).putInt(data.length).putInt(data.length).putShort((short) name.length)
+                .putShort((short) 0).putShort((short) 0).putShort((short) 0).putShort((short) 0).putInt(0).putInt(0).put(name);
+        int size = b.position() - central;
+        b.putInt(0x06054b50).putInt(0).putShort((short) 1).putShort((short) 1).putInt(size).putInt(central).putShort((short) 0);
+        return java.util.Arrays.copyOf(b.array(), b.position());
+    }
+
+    @Test
+    void anUncompressedEntryWithItsSizeAfterTheDataIsRead(@TempDir Path tmp) throws Exception {
+        String entry = "src/main/resources/scenarioflows/integrationflow/Flow.iflw";
+        byte[] iflw = "<bpmn2:definitions xmlns:bpmn2='http://www.omg.org/spec/BPMN/20100524/MODEL'/>".getBytes();
+        java.util.zip.CRC32 crc = new java.util.zip.CRC32();
+        crc.update(iflw);
+        Path project = Files.createDirectories(tmp.resolve("project"));
+        // The upper-case ending is not part of the iFlow's name.
+        Path zip = Files.write(tmp.resolve("Stored.ZIP"), storedWithDescriptor(entry, iflw, crc.getValue()));
+        assertEquals("iflows/Stored", IflowImport.importZip(zip, project, null).get("imported"));
+        org.junit.jupiter.api.Assertions.assertArrayEquals(iflw, Files.readAllBytes(project.resolve("iflows/Stored").resolve(entry)));
+
+        Path damaged = Files.write(tmp.resolve("Damaged.zip"), storedWithDescriptor(entry, iflw, crc.getValue() + 1));
+        assertThrows(java.io.IOException.class, () -> IflowImport.importZip(damaged, project, null));
+        assertFalse(Files.exists(project.resolve("iflows/Damaged")));
+    }
 }

@@ -45,8 +45,17 @@ export function otherValues(groups: ParameterValues[], name: string, own: string
 /** A step that sets or reads a header or property, and how (a Content Modifier row, a condition, a script call). */
 export interface VariablePlace { element: string; node: string; name: string | null; how: string }
 
+/**
+ * An iFlow that calls this one through ProcessDirect and sets the name (IflowIndex.fromCallers): whether the value
+ * arrives by SAP's documentation (plan F70), `why` in a sentence, and the caller's steps that set it.
+ */
+export interface VariableCaller { iflow: string; arrives: 'yes' | 'no' | 'unknown'; why: string; sets: VariablePlace[] }
+
 /** A header or property an iFlow's steps set or read (IflowIndex.variables); notSet: read, but no step sets it. */
-export interface Variable { name: string; kind: 'header' | 'property'; sets: VariablePlace[]; reads: VariablePlace[]; notSet: boolean }
+export interface Variable {
+  name: string; kind: 'header' | 'property'; sets: VariablePlace[]; reads: VariablePlace[]; notSet: boolean;
+  callers?: VariableCaller[];
+}
 
 /** ProcessDirect address or JMS queue: the iFlows whose receiver sends there (from) and whose sender listens (to). */
 export interface LinkEnd { iflow: string; element: string; node: string; name: string | null; written?: string }
@@ -60,7 +69,7 @@ export interface IndexedIflow {
   entries: IndexEntry[];
   parameters: Parameter[];
   variables?: Variable[];
-  /** Script files the variables could not read. */
+  /** Scripts and Message Mappings the variables could not read, or not in full. */
   scriptsUnread?: { file: string; step: string | null; error: string }[];
 }
 

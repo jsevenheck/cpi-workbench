@@ -62,13 +62,13 @@ final class FlowSteps {
             return step(act, "contentModifier", props).with("config", Json.o()
                     .with("headers", rows(props.get("headerTable"), params))
                     .with("properties", rows(props.get("propertyTable"), params))
-                    .with("bodyType", param(props.getOrDefault("bodyType", "expression"), params).toLowerCase())
+                    .with("bodyType", param(props.getOrDefault("bodyType", "expression"), params).toLowerCase(Locale.ROOT))
                     .with("body", param(props.getOrDefault("wrapContent", ""), params)));
         }
         if ("Filter".equals(activity)) {
             return step(act, "filter", props).with("config", opt(Json.o()
                     .with("expression", param(props.getOrDefault("wrapContent", ""), params)), "valueType", props.get("xpathType"), params,
-                    String::toLowerCase));
+                    v -> v.toLowerCase(Locale.ROOT)));
         }
         if ("Encoder".equals(activity) || "Decoder".equals(activity)) {
             // The scheme as the tab names it: "Base64 Encode" becomes base64Encode, "ZIP Decompress" zipDecompress.
@@ -156,7 +156,7 @@ final class FlowSteps {
                         .with("arrayPaths", firstCells(find(props, "path"), params))
                         .with("outputEncoding", p.apply("jsonOutputEncoding"));
             case "XmlToCsvConverter": {
-                String header = p.apply("CSV_Header").toLowerCase();
+                String header = p.apply("CSV_Header").toLowerCase(Locale.ROOT);
                 if (header.isEmpty()) {
                     header = b.apply("Include_Header") ? "xml" : "none";
                 }
@@ -181,7 +181,7 @@ final class FlowSteps {
     /** The value of the first key that contains {@code word} (case-insensitive), or null. */
     private static String find(Map<String, String> props, String word) {
         for (Map.Entry<String, String> e : props.entrySet()) {
-            if (e.getKey().toLowerCase().contains(word)) {
+            if (e.getKey().toLowerCase(Locale.ROOT).contains(word)) {
                 return e.getValue();
             }
         }
@@ -277,7 +277,7 @@ final class FlowSteps {
             NodeList cells = ((Element) rows.item(i)).getElementsByTagName("cell");
             for (int j = 0; j < cells.getLength(); j++) {
                 Element cell = (Element) cells.item(j);
-                String key = cell.getAttribute("id").toLowerCase();
+                String key = cell.getAttribute("id").toLowerCase(Locale.ROOT);
                 row.with(key, param(cell.getTextContent(), params));
             }
             out.add(row);

@@ -17,7 +17,7 @@ import { defaultedSettings, flowConfigKey, missingFlowRuntime as missingRuntime,
 export type StepTool = 'xslt' | 'groovy' | 'xsd' | 'xpath' | 'flow';
 
 export const app = $state({
-  project: null as null | { root: string; files: FileEntry[] },
+  project: null as null | { root: string; files: FileEntry[]; /** All files, also those beyond the listing's limit. */ filesTotal?: number },
   profiles: [] as ProfileInfo[],
   engineInfo: null as any,
   profile: DEFAULT_PROFILE as Profile,
@@ -748,7 +748,7 @@ export async function open(dir: string, initProject = false, create = false) {
   let r;
   try {
     r = await openProject(dir, initProject, create);
-    app.project = { root: r.root, files: r.files };
+    app.project = { root: r.root, files: r.files, filesTotal: r.filesTotal };
   } finally {
     projectChanging = false;
   }
@@ -807,26 +807,41 @@ export async function refreshFiles() {
   const r = await call('project.list');
   if (app.project !== project) return;
   project.files = r.files;
+  project.filesTotal = r.filesTotal;
   await loadPlatform(); // a platform file may have been saved, renamed or deleted
 }
 
-export async function loadIflowSteps() {
-  if (!app.project) return;
+/** The sidebar's ↻: a list that cannot be read says why instead of staying as it was. */
+export async function reloadFiles() {
+  app.error = '';
   try {
-    app.iflowSteps = (await call('iflow.steps')).steps;
-  } catch {
-    app.iflowSteps = [];
+    await refreshFiles();
+  } catch (e) {
+    fail(e);
   }
+}
+
+export async function loadIflowSteps() {
+  const project = app.project;
+  if (!project) return;
+  let steps: IflowStep[] = [];
+  try {
+    steps = (await call('iflow.steps')).steps;
+  } catch { /* none */ }
+  if (app.project !== project) return; // closed, or another one opened, while they were read
+  app.iflowSteps = steps;
   await loadIflowModels();
 }
 
 export async function loadIflowModels() {
-  if (!app.project) return;
+  const project = app.project;
+  if (!project) return;
+  let models: IflowModel[] = [];
   try {
-    app.iflowModels = (await call('iflow.models')).models;
-  } catch {
-    app.iflowModels = [];
-  }
+    models = (await call('iflow.models')).models;
+  } catch { /* none */ }
+  if (app.project !== project) return;
+  app.iflowModels = models;
   if (!app.iflowModels.length && (app.tool === 'diagram' || app.tool === 'whereused')) app.tool = app.stepTool;
   // Results of the iFlows before a rescan or import would point at elements that may be gone.
   if (whereUsed.iflow && !app.iflowModels.some((m) => m.iflow === whereUsed.iflow)) whereUsed.iflow = '';
@@ -853,8 +868,11 @@ export async function importIntoNewProject(zip: string, dir: string) {
 
 /** Imports an exported iFlow, Value Mapping or integration package (the engine tells them apart). */
 export async function importIflow(zip: string) {
+  const project = app.project;
   const r = await call('iflow.import', { zip });
-  if (app.project) app.project.files = r.fileList;
+  if (!project || app.project !== project) return; // closed, or another one opened, during the import
+  project.files = r.fileList;
+  project.filesTotal = r.filesTotal;
   app.iflowSteps = r.steps;
   await loadIflowModels();
   const vms: { rows: number; replaced: number; notes: string[] }[] = r.valueMappings ?? [];
@@ -907,7 +925,12 @@ export async function openIflowStep(step: IflowStep) {
   await openFile(step.file, step.type === 'groovy' ? { functionName: step.function ?? 'processData', profile: step.profile } : {});
 }
 
+/** A file's text for an editor or a parser: without the byte order mark some editors start a file with. */
 export async function readFile(path: string): Promise<string> {
+  return (await readText(path)).replace(/^\uFEFF/, '');
+}
+
+async function readText(path: string): Promise<string> {
   return (await call('file.read', { path })).content;
 }
 
@@ -1231,7 +1254,7 @@ export async function useAsInput(path: string) {
 /** A file's text, or null when it is no text: the engine refuses to decode it. */
 async function readInputFile(path: string): Promise<string | null> {
   try {
-    return await readFile(path);
+    return await readText(path); // a message body keeps its byte order mark: a script on a tenant sees it too
   } catch (e) {
     if (String((e as Error)?.message ?? e).includes('cannot be read as text')) return null;
     throw e;
@@ -1287,6 +1310,11 @@ function movePaths(from: string, to: string | null) {
   if (xslt.casePath === from) xslt.casePath = to;
   if (groovy.casePath === from) groovy.casePath = to;
   if (xsd.casePath === from) xsd.casePath = to;
+  for (const [tool, path] of Object.entries(app.inputPaths) as [StepTool, string][]) {
+    if (path !== from) continue;
+    if (to) app.inputPaths[tool] = to;
+    else delete app.inputPaths[tool]; // the body stays, as text of no file
+  }
   if (fileView.path === from) {
     if (to) setEditorDocument('file', to, fileView.content, fileView.saved);
     else closeFileView();
@@ -1305,7 +1333,7 @@ export async function deleteFile(path: string) {
   }
 }
 
-/** Rename and copy go through read and write: the engines have no move call, and the tree lists text files only. */
+/** Rename and copy go through read and write: the engines have no move call, and the tree offers files only. */
 export async function copyFile(path: string, move: boolean) {
   const project = app.project;
   if (!project) return;
@@ -1319,8 +1347,9 @@ export async function copyFile(path: string, move: boolean) {
   }
   try {
     if (!isWriteProject(project)) return;
-    const content = await readFile(path);
-    if (!(await writeNewFile(project, r.value, { content })) || !isWriteProject(project)) return;
+    // As bytes: an archive for a Decoder is no text, and a copy keeps a byte order mark and the encoding.
+    const { contentBase64 } = await call('file.read', { path, binary: true });
+    if (!(await writeNewFile(project, r.value, { contentBase64 })) || !isWriteProject(project)) return;
     if (move) {
       await call('file.delete', { path });
       if (!isWriteProject(project)) return;

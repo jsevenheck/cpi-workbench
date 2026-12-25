@@ -242,6 +242,68 @@ class IflowVariablesTest {
         assertEquals(apart ? List.of(" -> Receiver_Flow", "Sender_Flow -> ") : List.of("Sender_Flow -> Receiver_Flow"), found);
     }
 
+    /** The names Receiver_Flow reads and does not set, with what its ProcessDirect caller Sender_Flow does for each. */
+    private static Map<String, String> callers(Path project, String allowed) throws Exception {
+        Path src = Path.of(IflowVariablesTest.class.getResource("/iflow-links").toURI());
+        try (var files = java.nio.file.Files.walk(src)) {
+            for (Path f : files.toList()) {
+                Path to = project.resolve(src.relativize(f).toString());
+                if (java.nio.file.Files.isDirectory(f)) java.nio.file.Files.createDirectories(to);
+                else java.nio.file.Files.copy(f, to, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            }
+        }
+        Path receiver = project.resolve("iflows/Receiver_Flow/src/main/resources");
+        Path model = receiver.resolve("scenarioflows/integrationflow/Receiver_Flow.iflw");
+        if (allowed != null) {
+            java.nio.file.Files.writeString(model, java.nio.file.Files.readString(model).replace("name=\"Receiver flow\">",
+                    "name=\"Receiver flow\"><bpmn2:extensionElements><ifl:property><key>allowedHeaderList</key><value>" + allowed
+                            + "</value></ifl:property></bpmn2:extensionElements>"));
+        }
+        java.nio.file.Files.writeString(receiver.resolve("parameters.prop"), "Allowed=OrderId|X-.*\n");
+        return ((List<Object>) iflow(IflowIndex.index(project), "Receiver_Flow").get("variables")).stream()
+                .map(o -> (Map<String, Object>) o).filter(v -> v.get("callers") != null).collect(Collectors.toMap(
+                        v -> v.get("kind") + ":" + v.get("name"),
+                        v -> ((List<Object>) v.get("callers")).stream().map(o -> (Map<String, Object>) o)
+                                .map(c -> c.get("iflow") + " " + c.get("arrives") + " " + hows(c.get("sets"))).collect(Collectors.joining(", "))));
+    }
+
+    /** ProcessDirect passes on the headers the called iFlow allows, and no exchange property (F70). */
+    @Test
+    void aCallersHeaderArrivesOnlyIfAllowedAndItsPropertyNever(@org.junit.jupiter.api.io.TempDir Path tmp) throws Exception {
+        String set = " Content Modifier: Create";
+        Map<String, String> none = Map.of("header:OrderId", "Sender_Flow no" + set, "property:Enriched", "Sender_Flow no enrich.groovy: setProperty");
+        assertEquals(none, callers(tmp, null));
+        assertEquals(none, callers(tmp, ""));
+        assertEquals("Sender_Flow no" + set, callers(tmp, "Order|X-Id").get("header:OrderId"));
+        for (String allowed : List.of("*", "OrderId", "X-Id|Order.*", "{{Allowed}}")) {
+            assertEquals("Sender_Flow yes" + set, callers(tmp, allowed).get("header:OrderId"), allowed);
+            assertEquals(none.get("property:Enriched"), callers(tmp, allowed).get("property:Enriched"), allowed);
+        }
+        assertEquals("Sender_Flow unknown" + set, callers(tmp, "{{NoValue}}").get("header:OrderId"));
+        // Only what the called iFlow reads without setting it asks for a caller.
+        assertNull(((Map<String, Object>) ((List<Object>) iflow(IflowIndex.index(tmp), "Sender_Flow").get("variables")).get(0)).get("callers"));
+        // Without the ProcessDirect link (the JMS link stays) nothing is said.
+        java.nio.file.Files.writeString(tmp.resolve("iflows/Sender_Flow/src/main/resources/parameters.prop"), "PD_Target=/other\n");
+        assertEquals(0, ((List<Object>) iflow(IflowIndex.index(tmp), "Receiver_Flow").get("variables")).stream()
+                .filter(v -> ((Map<String, Object>) v).get("callers") != null).count());
+    }
+
+    @Test
+    void allowedHeadersAreARegularExpression() {
+        // SAP's examples (S58).
+        assertEquals("yes", IflowIndex.headerCrosses("AB_[0-9]|ABC", "AB_7").arrives());
+        assertEquals("yes", IflowIndex.headerCrosses("AB_[0-9]|ABC", "ABC").arrives());
+        assertEquals("no", IflowIndex.headerCrosses("AB_[0-9]|ABC", "AB_71").arrives());
+        assertEquals("no", IflowIndex.headerCrosses("Ord", "OrderId").arrives());
+        // What SAP leaves open is no guess: case, spaces, an expression that is none, headers the runtime uses.
+        assertEquals("unknown", IflowIndex.headerCrosses("orderid", "OrderId").arrives());
+        assertEquals("unknown", IflowIndex.headerCrosses("X-Id | OrderId", "OrderId").arrives());
+        assertEquals("unknown", IflowIndex.headerCrosses("X-*|*", "OrderId").arrives());
+        assertEquals("yes", IflowIndex.headerCrosses("*|OrderId", "OrderId").arrives());
+        assertEquals("unknown", IflowIndex.headerCrosses("", "SAP_ApplicationID").arrives());
+        assertEquals("unknown", IflowIndex.headerCrosses(null, "CamelHttpPath").arrives());
+    }
+
     @Test
     void stepsThatCannotBeReadMakeTheIflowsHeadersIncomplete(@org.junit.jupiter.api.io.TempDir Path tmp) throws Exception {
         Path src = Path.of(IflowVariablesTest.class.getResource("/iflow-links").toURI());

@@ -521,7 +521,7 @@ public final class RpcServer {
     }
 
     private static String contentType(String name) {
-        String n = name.toLowerCase();
+        String n = name.toLowerCase(java.util.Locale.ROOT);
         if (n.endsWith(".html")) return "text/html; charset=utf-8";
         if (n.endsWith(".js") || n.endsWith(".mjs")) return "text/javascript; charset=utf-8";
         if (n.endsWith(".css")) return "text/css; charset=utf-8";

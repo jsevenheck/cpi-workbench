@@ -6,6 +6,49 @@ of its version.
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-25
+
+### Added
+
+- **Groovy lint: SAP's upgrade readiness guidelines.** On 1.x and 2.x, the hints now also name what SAP's script editor
+  checks under *Upgrade Readiness*: the class groups its documentation calls unsupported (`groovy.sql`, `net.sf.saxon`,
+  Spring, Quartz, OSGi, HikariCP, BouncyCastle, OpenSAML signatures, Jasypt, IAIK, Apache SSHD, JSch), `System.exit`,
+  `System.getenv`, `System.getProperty` and `TimeZone.setDefault` (warnings), and Camel's classes, console output, unused
+  or repeated imports and paths starting with `src/main/resources` (hints). The run itself is unchanged. SAP's full class
+  list is in SAP Note 3645155, which is not public, so a script without a hint can still have a finding on the tenant.
+- **Where used: what a ProcessDirect caller passes on.** A header or property that an iFlow reads but does not set
+  (*not set here*) now names the imported iFlows that call it through ProcessDirect and set it, and says whether the
+  value arrives. By SAP's documentation a header arrives only if the called iFlow's *Allowed Header(s)* name it, and an
+  exchange property does not; what SAP leaves open is shown as *may not arrive*. MCP: `callers` and `allowedHeaders` in
+  `iflow_where_used`.
+
+### Fixed
+
+- **Where used: headers and properties in Message Mappings.** A name that only a Message Mapping step reads was listed
+  without a reader or not at all, so it looked unused. The names a mapping gives to `getHeader`, `getProperty` and its
+  custom functions now count, as do those its functions set; what cannot be followed is listed as *Not read*. The same in
+  MCP's `iflow_where_used`.
+- **Groovy lint: quotes and `//` in a slashy string** (`/https?:\/\//`) no longer hide the rest of the line from the hints.
+- **Import of ZIP files with uncompressed entries.** Some tools write entries whose size follows the data; the import
+  refused such an export (*only DEFLATED entries can have EXT descriptor*).
+- **Files that start with a byte order mark**, as some Windows editors save UTF-8. Stylesheets and their includes,
+  schemas, scripts and `platform/` files failed with *Content is not allowed in prolog* or an unexpected character. A
+  message body keeps its mark.
+- **XSD: a schema with errors is refused.** Errors of the schema's own rules (such as an attribute that is not
+  allowed) were listed, but the document could still be *Valid*. An included file that cannot be read without a project
+  now says so instead of *blocked (the simulator works offline)*, and Java's limit on a large `maxOccurs` is named as that.
+- **Error marks in the editor.** A mapping with a space or an umlaut in its name got none, and an error in an included
+  schema was marked in the open one.
+- **XPath 1.0 numbers** are written as XPath does: `10000000000` and `0.0001`, not `1.0E10` and `1.0E-4`.
+- **Rename and Copy of an archive** (`.zip`, `.gz`) work; before, the app refused it as no text. Every file is now copied
+  byte for byte. An input that was open under the old name follows the rename.
+- **File list:** `.gsh` scripts are shown, *↻* reports a list that cannot be read, and a project with more than 5,000 files
+  and folders says that the rest is not listed (also in MCP's `project_info`).
+- **Router:** after a route was removed, the result showed the remaining routes with their neighbours' outcome.
+- **The computer's language** no longer changes a setting: on a Turkish system, *Integer* was an unknown Value Type.
+- **Linux: file names with umlauts** when the app or the MCP server is started without a UTF-8 locale, as some MCP
+  clients do: one such name made the project's file list fail.
+
 ## [0.10.0] - 2026-12-23
 
 ### Added
@@ -678,7 +721,8 @@ First public release.
   supported.
 - The installers and engine jars include the licence texts and notices of the bundled components.
 
-[Unreleased]: https://github.com/jsevenheck/cpi-workbench/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/jsevenheck/cpi-workbench/compare/v0.11.0...HEAD
+[0.11.0]: https://github.com/jsevenheck/cpi-workbench/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/jsevenheck/cpi-workbench/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/jsevenheck/cpi-workbench/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/jsevenheck/cpi-workbench/compare/v0.7.0...v0.8.0

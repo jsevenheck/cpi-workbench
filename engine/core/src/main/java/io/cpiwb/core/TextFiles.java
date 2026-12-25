@@ -112,4 +112,18 @@ public final class TextFiles {
     public static String read(Path file) throws IOException {
         return decode(Files.readAllBytes(file), file.getFileName().toString());
     }
+
+    /** As {@link #read}, for code and data files (scripts, schemas, JSON): without a byte order mark. */
+    public static String readSource(Path file) throws IOException {
+        return withoutBom(read(file));
+    }
+
+    /**
+     * Text without the byte order mark some editors start a UTF-8 file with. It belongs to the encoding, not to
+     * the document (XML 1.0, 4.3.3; RFC 8259, 8.1), but a parser that is given text instead of bytes takes it for
+     * content. Message bodies keep it: a script on a tenant sees it too.
+     */
+    public static String withoutBom(String text) {
+        return text != null && !text.isEmpty() && text.charAt(0) == '\uFEFF' ? text.substring(1) : text;
+    }
 }

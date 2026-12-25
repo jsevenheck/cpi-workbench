@@ -222,11 +222,20 @@ come with the app; **Save** asks where to keep them, once a project is open. As 
     any other setting (found as text, also where an adapter does not evaluate them), the
     scripts' `getHeader`, `setHeader`, `getProperty` and `setProperty` calls with a literal name, and `$name` in the
     XPath of a Content Modifier row, a Filter or a Router's XML condition (other steps' XPaths are not read for it).
+    A **Message Mapping** step's `.mmap` is read too, not run: the names its Constants give to `getHeader` and `getProperty`,
+    and what its custom functions read and set, by a literal name in their script or by a parameter that gets a Constant.
+    A name that cannot be followed (it comes from the message, is put together, or goes through a second function) and a
+    missing script are listed below the table as *Not read*. Mapping files that no step uses are left out.
     Camel reads an XPath's `$name` as the header, else the exchange property, which is known only at run time: it is
     listed as a property when the iFlow sets only a property of that name, else as a header. Scripts are read as
     text, not run: a name built at run time is missing and a call in a comment counts. *Not set here* marks a name
     that is read but that no step of the iFlow sets (it comes from the sender, an adapter, the runtime or a calling
-    iFlow). Header names are compared ignoring case, as Camel does; property names are not. A script that is not in the
+    iFlow). When an imported iFlow calls this one through ProcessDirect and sets the name, it is listed with whether the
+    value arrives, by SAP's documentation: a header *arrives* only if this iFlow's *Allowed Header(s)* (runtime
+    configuration) name it, an exchange property *does not arrive*. *May not arrive* marks what SAP leaves open: a
+    parameter without a value or spaces in the setting, a match only when ignoring case, and `SAP…` / `Camel…` headers, as the
+    runtime keeps some without naming them. Only direct callers count, wherever in the caller the step is, and not headers a called
+    iFlow sends back. Header names are compared ignoring case, as Camel does; property names are not. A script that is not in the
     project, or an iFlow whose steps cannot be read, is named, also below a search's result, which then only speaks
     for the files that could be read. A search that fails says so; one made while the parameters, headers and
     properties are still being read says that too. **Links between iFlows** pairs each ProcessDirect address and JMS queue, `{{parameters}}` resolved and
@@ -277,7 +286,8 @@ come with the app; **Save** asks where to keep them, once a project is open. As 
   mapping itself (`.mmap`) is not simulated. SAP does not support Groovy Script 2.x in Message
   Mappings, and a tenant ran mapping scripts on Groovy 2.4.21 and Java 21, so use 1.x
   ([Fidelity](fidelity.md)).
-* **Lint** shows hints about what breaks when a script moves from 1.x to 2.x:
+* **Lint** shows hints about what breaks when a script moves from 1.x to 2.x, and what SAP's upgrade readiness
+  guidelines (which the tenant's script editor checks) ask of a script. From 1.x to 2.x:
   * `XmlSlurper` or `XmlParser` used without a `groovy.xml` import,
   * names Groovy 4 no longer has, imported or written in full: `groovy.util.XmlSlurper`, `XmlParser`,
     `XmlNodePrinter`, `groovy.util.slurpersupport.*` (now in `groovy.xml`) and `groovy.xml.QName` (now
@@ -285,6 +295,18 @@ come with the app; **Save** asks where to keep them, once a project is open. As 
   * a `switch` whose `default` is not its last branch, which Groovy 3 and later refuse,
   * Script API v1 imports or v1-only methods in a 2.x step,
   * wildcard imports.
+
+  By SAP's guidelines, on 1.x and 2.x:
+  * classes SAP names as unsupported in scripts (a warning): `groovy.sql`, `net.sf.saxon`, `org.springframework`,
+    `org.quartz`, `org.osgi.framework`, `org.osgi.service.event`, `com.zaxxer.hikari`, `org.bouncycastle`,
+    `org.opensaml.xmlsec.signature`, `org.jasypt`, `iaik`, `org.apache.sshd` and `com.jcraft.jsch`; for
+    `org.apache.camel` a hint only, as SAP means some of its classes and lists them only in SAP Note 3645155,
+  * `System.exit`, `System.getenv`, `System.getProperty` and `TimeZone.setDefault` (a warning),
+  * console output (`println`, `System.out`), imports that nothing uses or that are repeated, and resource paths that
+    start with `src/main/resources`.
+
+  They follow SAP's public documentation, not the editor's own list, so the tenant can report more. The run is not
+  affected: a class a tenant offers still loads.
 
   On 2.x, the compile error for one of the old names says what Groovy 4 calls it. Scripts are read as text for
   these hints; nothing is compiled for them. 1.x and 2.x both run on Java 21 (F48), so Java version changes are

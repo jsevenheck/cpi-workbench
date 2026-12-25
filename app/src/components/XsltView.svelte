@@ -7,6 +7,7 @@
   import HistoryView from './HistoryView.svelte';
   import { app, xslt, runXslt, autoRunXslt, scheduleXsltPreview as changed, saveMapping, saveMappingAs, savingEditor, formatXml, otherProfile, saveInput, askImportMessage, closeInput, closeEditorFile } from '../lib/store.svelte';
   import { reindentXml } from '../lib/indent';
+  import { namesFile } from '../lib/paths';
   import { languageFor } from '../lib/monaco';
   import type { Diagnostic } from '../lib/types';
 
@@ -24,10 +25,12 @@
   /** Markers for the mapping editor: diagnostics that point into the open stylesheet. */
   let markers = $derived<Diagnostic[]>((result?.diagnostics ?? []).filter((d) => {
     if (!d.line) return false;
-    if (!d.systemId) return true;
-    const p = xslt.mappingPath ?? 'mapping.xsl';
-    return d.systemId.endsWith('/' + p) || d.systemId === p;
+    return !d.systemId || inMapping(d.systemId);
   }));
+
+  function inMapping(systemId: string) {
+    return namesFile(systemId, xslt.mappingPath ?? 'mapping.xsl', app.project?.files.map((f) => f.path));
+  }
 
   let outLanguage = $derived(result?.outputMethod === 'text' ? 'plaintext'
     : result?.outputMethod === 'json' ? 'json' : 'xml');
@@ -147,7 +150,7 @@
             {#each errors as d}
               <button class="diag error" onclick={() => jump(d)}>
                 <b>{d.code ?? 'Error'}</b>{#if d.line} · line {d.line}{#if d.column}:{d.column}{/if}{/if}
-                {#if d.systemId && !d.systemId.endsWith(xslt.mappingPath ?? 'mapping.xsl')}<span class="sys"> in {d.systemId}</span>{/if}
+                {#if d.systemId && !inMapping(d.systemId)}<span class="sys"> in {d.systemId}</span>{/if}
                 <div>{d.message}</div>
               </button>
             {/each}

@@ -190,4 +190,74 @@ class XmlToolsTest {
         Map<String, Object> f = new XPathStep().format(Json.o().with("text", body));
         assertEquals("<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?>\n<a>Müller</a>\n", f.get("text"), Json.write(f));
     }
+
+    /** The factory reports an error of the schema's own rules and goes on: the schema is refused all the same. */
+    @Test
+    void aSchemaWithErrorsIsNotUsed() {
+        String bad = "<xs:schema xmlns:xs='http://www.w3.org/2001/XMLSchema'><xs:element name='a' type='xs:string' minOccurs='0'/></xs:schema>";
+        Map<String, Object> r = new XsdStep().run(Json.o().with("schema", Json.o().with("content", bad))
+                .with("input", Json.o().with("body", "<a/>")));
+        assertFalse(Json.bool(r, "ok", true), () -> Json.write(r));
+        assertEquals("schema", r.get("failedPhase"));
+        assertFalse(Json.bool(r, "valid", true));
+        assertTrue(Json.write(r).contains("s4s-att-not-allowed"), () -> Json.write(r));
+    }
+
+    @Test
+    void aSchemaBeyondTheParsersLimitSaysWhoseLimitItIs() {
+        String big = "<xs:schema xmlns:xs='http://www.w3.org/2001/XMLSchema'><xs:element name='a'><xs:complexType><xs:sequence>"
+                + "<xs:sequence maxOccurs='9999'><xs:element name='b'/><xs:element name='c'/></xs:sequence></xs:sequence></xs:complexType></xs:element></xs:schema>";
+        Map<String, Object> r = new XsdStep().run(Json.o().with("schema", Json.o().with("content", big))
+                .with("input", Json.o().with("body", "<a><b/></a>")));
+        assertFalse(Json.bool(r, "ok", true), () -> Json.write(r));
+        assertTrue(Json.write(r).contains("is not verified"), () -> Json.write(r));
+    }
+
+    @Test
+    void anIncludeWithoutAProjectAsksForOne() {
+        String main = "<xs:schema xmlns:xs='http://www.w3.org/2001/XMLSchema'><xs:include schemaLocation='types.xsd'/>"
+                + "<xs:element name='C' type='Code'/></xs:schema>";
+        String xsd = Json.write(new XsdStep().run(Json.o().with("schema", Json.o().with("content", main).with("path", "main.xsd"))
+                .with("input", Json.o().with("body", "<C>DE</C>"))));
+        assertTrue(xsd.contains("No project folder: cannot load types.xsd"), xsd);
+        String xsl = Json.write(new XsltStep().run(Json.o().with("xslt", Json.o().with("path", "m.xsl").with("content",
+                "<xsl:stylesheet version='2.0' xmlns:xsl='http://www.w3.org/1999/XSL/Transform'><xsl:include href='lib/x.xsl'/></xsl:stylesheet>"))
+                .with("input", Json.o().with("body", "<a/>"))));
+        assertTrue(xsl.contains("No project folder: cannot load lib/x.xsl"), xsl);
+        assertFalse(xsl.contains("works offline"), xsl);
+    }
+
+    /** XPath 1.0's string(): no exponent, no trailing ".0" (XPath 1.0, 4.2). */
+    @Test
+    void xpath10WritesNumbersAsXPathDoes() {
+        for (String[] c : new String[][] {{"10000000000", "10000000000"}, {"1 div 10000", "0.0001"}, {"3.50", "3.5"},
+                {"-0", "0"}, {"1 div 0", "Infinity"}, {"-1 div 0", "-Infinity"}, {"0 div 0", "NaN"}, {"7", "7"}}) {
+            Map<String, Object> r = new XPathStep().run(Json.o().with("expression", c[0]).with("version", "1.0")
+                    .with("input", Json.o().with("body", "<a/>")));
+            assertEquals(c[1], ((Map<String, Object>) Json.arr(r, "items").get(0)).get("value"), c[0]);
+        }
+    }
+
+    /** Editors on Windows start UTF-8 files with U+FEFF; it is not part of a stylesheet, a schema or a sample. */
+    @Test
+    void aByteOrderMarkBeforeCodeIsNotContent(@TempDir Path dir) throws Exception {
+        String bom = "\uFEFF<?xml version='1.0' encoding='UTF-8'?>";
+        String xsl = "<xsl:stylesheet version='2.0' xmlns:xsl='http://www.w3.org/1999/XSL/Transform'>";
+        Files.writeString(dir.resolve("lib.xsl"), bom + xsl + "<xsl:template match='/'><ok/></xsl:template></xsl:stylesheet>");
+        String main = bom + xsl + "<xsl:import href='lib.xsl'/></xsl:stylesheet>";
+        Files.writeString(dir.resolve("main.xsl"), main);
+        for (Map<String, Object> xslt : List.of(Json.o().with("path", "main.xsl").with("content", main), Json.o().with("path", "main.xsl"))) {
+            Map<String, Object> r = new XsltStep().run(Json.o().with("xslt", xslt).with("baseDir", dir.toString())
+                    .with("input", Json.o().with("body", "<a/>")));
+            assertTrue(Json.bool(r, "ok", false), () -> Json.write(r));
+        }
+        Files.writeString(dir.resolve("s.xsd"), bom + XSD);
+        for (Map<String, Object> xsd : List.of(Json.o().with("content", bom + XSD), Json.o().with("path", "s.xsd"))) {
+            Map<String, Object> r = new XsdStep().run(Json.o().with("schema", xsd).with("baseDir", dir.toString())
+                    .with("input", Json.o().with("body", "<Order><Qty>5</Qty></Order>")));
+            assertTrue(Json.bool(r, "valid", false), () -> Json.write(r));
+        }
+        assertTrue(Json.bool(new XsdInfer().run(List.of(bom + "<a/>"), List.of("a.xml")), "ok", false));
+        assertTrue(new XmlEngine().call("xml.format", Json.o().with("text", bom + "<a><b/></a>")).toString().contains("<b/>"));
+    }
 }

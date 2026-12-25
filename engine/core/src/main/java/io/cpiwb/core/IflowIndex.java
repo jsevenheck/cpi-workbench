@@ -99,10 +99,12 @@ public final class IflowIndex {
             }
             List<Object> scriptsUnread = new ArrayList<>();
             out.add(Json.o().with("iflow", e.iflow).with("name", e.name).with("file", e.file).with("error", error)
+                    .with("allowedHeaders", e.allowedHeaders == null ? null : resolve(e.allowedHeaders, values))
                     .with("entries", e.entries).with("parameters", parameters)
                     .with("variables", variables(projectRoot, e, values, scriptsUnread)).with("scriptsUnread", scriptsUnread));
             endpoints(e, values, links);
         }
+        fromCallers(out, links);
         return Json.o().with("iflows", out).with("parameterValues", differingValues(out)).with("links", linkList(links));
     }
 
@@ -199,8 +201,8 @@ public final class IflowIndex {
      * {@code getProperty}, {@code setProperty} and {@code getHeaders().get} calls (and their property forms). Scripts are read as text, not
      * compiled (that could run code): a name built at run time is not found, and a call in a comment is. An
      * XPath's {@code $name} is a read too, where CPI is known to resolve it (F39): Content Modifier XPath rows, Filter
-     * and Router XML conditions. A name read and not set may come from the sender, an adapter, the
-     * runtime or a calling iFlow ({@code notSet}). Scripts that could not be read go to {@code unread}.
+     * and Router XML conditions. A Message Mapping's are read by {@link MappingVariables}. A name read and not set may
+     * come from the sender, an adapter, the runtime or a calling iFlow ({@code notSet}). Scripts and mappings that could not be read (in full) go to {@code unread}.
      */
     @SuppressWarnings("unchecked")
     static List<Object> variables(Path projectRoot, IflowEntries e, Properties values, List<Object> unread) {
@@ -309,6 +311,19 @@ public final class IflowIndex {
                     use(variable.apply(map.group(1).equals("Headers") ? "header" : "property", map.group(3)), "reads",
                             id, id, stepName, fileName + ": get" + map.group(1) + "().get");
                 }
+            } else if ("mmap".equals(step.get("type"))) {
+                String file = step.get("file") == null ? "Message Mapping" : String.valueOf(step.get("file"));
+                if (!Boolean.TRUE.equals(step.get("fileFound"))) {
+                    unread.add(Json.o().with("file", file).with("step", stepName).with("error", "not in the project"));
+                    continue;
+                }
+                MappingVariables.Result mapping = MappingVariables.read(projectRoot, file, (List<Object>) step.get("scripts"));
+                for (MappingVariables.Use u : mapping.uses()) {
+                    use(variable.apply(u.kind(), u.name()), u.list(), id, id, stepName, u.how());
+                }
+                for (MappingVariables.Problem x : mapping.problems()) {
+                    unread.add(Json.o().with("file", x.file()).with("step", stepName).with("error", x.error()));
+                }
             }
         }
         // $name in an XPath: Camel's variable resolver gives the header, else the exchange property (F39). Which one
@@ -332,8 +347,11 @@ public final class IflowIndex {
     @SuppressWarnings("unchecked")
     private static boolean isSet(Json.Obj variable) {
         return variable != null && ((List<Object>) variable.get("sets")).stream()
-                .anyMatch(p -> !"Content Modifier: Delete".equals(((Map<String, Object>) p).get("how")));
+                .anyMatch(p -> !DELETE.equals(((Map<String, Object>) p).get("how")));
     }
+
+    /** How a Content Modifier's Delete row is listed ({@link #variables}). */
+    private static final String DELETE = "Content Modifier: Delete";
 
     /** A string literal or a comment. */
     private static final Pattern XPATH_TEXT = Pattern.compile("\"[^\"]*\"|'[^']*'|\\(:.*?:\\)", Pattern.DOTALL);
@@ -423,11 +441,134 @@ public final class IflowIndex {
         return new ArrayList<>(links.values());
     }
 
+    // ------------------------------------------------------------------ headers and properties across ProcessDirect
+
+    /**
+     * For each name an iFlow reads and does not set: the iFlows that call it through ProcessDirect and set that name
+     * ({@code callers}), and whether it arrives. SAP documents that a header crosses only when the called iFlow's
+     * Allowed Header(s) name it, and an exchange property never does but for SAP_SAPPASSPORT (F70). Direct callers
+     * only, whatever the order of the steps; the way back, from the called iFlow to its caller, is not judged (Q-PD1).
+     */
+    @SuppressWarnings("unchecked")
+    private static void fromCallers(List<Object> iflows, Map<String, Json.Obj> links) {
+        Map<String, List<Json.Obj>> byName = new LinkedHashMap<>(); // a folder with two models is one iFlow
+        for (Object o : iflows) {
+            byName.computeIfAbsent((String) ((Json.Obj) o).get("iflow"), k -> new ArrayList<>()).add((Json.Obj) o);
+        }
+        Map<String, Set<String>> callers = new TreeMap<>(); // called iFlow -> its callers
+        for (Json.Obj link : links.values()) {
+            if (!"ProcessDirect".equals(link.get("adapter"))) {
+                continue;
+            }
+            for (Object to : (List<Object>) link.get("to")) {
+                for (Object from : (List<Object>) link.get("from")) {
+                    String called = (String) ((Json.Obj) to).get("iflow");
+                    String caller = (String) ((Json.Obj) from).get("iflow");
+                    if (!called.equals(caller)) {
+                        callers.computeIfAbsent(called, k -> new java.util.TreeSet<>()).add(caller);
+                    }
+                }
+            }
+        }
+        callers.forEach((called, names) -> {
+            for (Json.Obj iflow : byName.get(called)) {
+                for (Object o : (List<Object>) iflow.get("variables")) {
+                    Json.Obj variable = (Json.Obj) o;
+                    if (!Boolean.TRUE.equals(variable.get("notSet"))) {
+                        continue;
+                    }
+                    List<Object> found = new ArrayList<>();
+                    for (String name : names) {
+                        for (Json.Obj caller : byName.get(name)) {
+                            Json.Obj set = sameVariable(variable, (List<Object>) caller.get("variables"));
+                            if (set != null) {
+                                Crossing c = "header".equals(set.get("kind"))
+                                        ? headerCrosses((String) iflow.get("allowedHeaders"), (String) set.get("name"))
+                                        : propertyCrosses((String) set.get("name"));
+                                found.add(Json.o().with("iflow", name).with("arrives", c.arrives).with("why", c.why)
+                                        .with("sets", ((List<Object>) set.get("sets")).stream()
+                                                .filter(p -> !DELETE.equals(((Json.Obj) p).get("how"))).toList()));
+                            }
+                        }
+                    }
+                    if (!found.isEmpty()) {
+                        variable.with("callers", found);
+                    }
+                }
+            }
+        });
+    }
+
+    /** The variable of the same kind and name that a step sets; header names ignore case, property names do not. */
+    private static Json.Obj sameVariable(Json.Obj variable, List<Object> variables) {
+        String name = (String) variable.get("name");
+        boolean header = "header".equals(variable.get("kind"));
+        for (Object o : variables) {
+            Json.Obj v = (Json.Obj) o;
+            String other = (String) v.get("name");
+            if (v.get("kind").equals(variable.get("kind")) && (header ? other.equalsIgnoreCase(name) : other.equals(name)) && isSet(v)) {
+                return v;
+            }
+        }
+        return null;
+    }
+
+    /** Whether a name reaches the called iFlow: {@code yes}, {@code no} or {@code unknown}, and why. */
+    record Crossing(String arrives, String why) {
+    }
+
+    private static Crossing propertyCrosses(String name) {
+        return "SAP_SAPPASSPORT".equals(name)
+                ? new Crossing("yes", "SAP_SAPPASSPORT is the one exchange property that crosses a ProcessDirect call.")
+                : new Crossing("no", "An exchange property does not cross a ProcessDirect call: pass the value as a header "
+                        + "that this iFlow's Allowed Header(s) name, or in the body.");
+    }
+
+    /**
+     * Whether the called iFlow's Allowed Header(s) let a header in. SAP documents the setting as a regular expression,
+     * names separated by {@code |} without spaces, or a single {@code *} for all headers, and that headers the runtime
+     * components use are kept anyway, without naming them (F70). What SAP leaves open is {@code unknown}, not a guess.
+     */
+    static Crossing headerCrosses(String allowed, String name) {
+        boolean runtime = name.regionMatches(true, 0, "SAP", 0, 3) || name.regionMatches(true, 0, "Camel", 0, 5);
+        String list = allowed == null ? "" : allowed;
+        String shown = list.isBlank() ? "This iFlow has no Allowed Header(s)" : "This iFlow's Allowed Header(s) are " + list;
+        if (PARAM.matcher(list).find()) {
+            return new Crossing("unknown", shown + ": a parameter in it has no value.");
+        }
+        if (list.equals("*")) {
+            return new Crossing("yes", "This iFlow's Allowed Header(s) are *, which lets every header in.");
+        }
+        if (!list.isBlank()) {
+            try {
+                if (Pattern.compile(list).matcher(name).matches()) {
+                    return new Crossing("yes", shown + ", which lets this header in.");
+                }
+                if (Pattern.compile(list, Pattern.CASE_INSENSITIVE).matcher(name).matches()) {
+                    return new Crossing("unknown", shown + ", which match " + name + " only when upper and lower case are "
+                            + "ignored; SAP's documentation does not say whether they are.");
+                }
+                if (Pattern.compile(list.trim().replaceAll("\\s*\\|\\s*", "|")).matcher(name).matches()) {
+                    return new Crossing("unknown", shown + ", with spaces around a name. SAP asks for names without spaces.");
+                }
+            } catch (java.util.regex.PatternSyntaxException e) {
+                return List.of(list.split("\\|")).contains(name) ? new Crossing("yes", shown + ", which name this header.")
+                        : new Crossing("unknown", shown + ", which is not a valid regular expression.");
+            }
+        }
+        if (runtime) {
+            return new Crossing("unknown", shown + (list.isBlank() ? "" : ", which do not let this header in")
+                    + ". Headers the runtime uses are kept anyway; SAP does not list them.");
+        }
+        return new Crossing("no", shown + (list.isBlank() ? "" : ", which do not let this header in")
+                + ": ProcessDirect passes on only the headers they name.");
+    }
+
     // ------------------------------------------------------------------ reading
 
     /** An iFlow's index entries, and its steps as {@code iflow.steps} reads them (Content Modifier rows, script files). */
     record IflowEntries(String iflow, String name, String file, String error, List<Json.Obj> entries, Path flowRoot,
-                        List<Map<String, Object>> steps, boolean modelRead) {
+                        List<Map<String, Object>> steps, boolean modelRead, String allowedHeaders) {
     }
 
     @SuppressWarnings("unchecked")
@@ -461,10 +602,10 @@ public final class IflowIndex {
                 entries(iflow, model, fileOf, entries);
                 // Steps that cannot be read would make the headers and properties look complete when they are not.
                 out.add(new IflowEntries(iflow, (String) model.get("name"), path, stepErrors.get(path), entries, flowRoot,
-                        stepsOf.getOrDefault(iflow, List.of()), true));
+                        stepsOf.getOrDefault(iflow, List.of()), true, (String) model.get("allowedHeaders")));
             } catch (Exception ex) {
                 out.add(new IflowEntries(iflow, null, path, "Cannot read the iFlow model: " + ex.getMessage(), entries, flowRoot,
-                        List.of(), false));
+                        List.of(), false, null));
             }
         }
         return out;

@@ -312,6 +312,13 @@ fn read_frame(input: &mut impl BufRead, max: usize, matches: impl Fn(&Value) -> 
     }
 }
 
+/// Whether the environment's locale is a UTF-8 one. On Linux, Java reads file names in the locale's encoding, and an MCP
+/// client may start the server without `LANG`: then one file name with an umlaut fails the project's whole list.
+fn utf8_locale(var: impl Fn(&str) -> Option<String>) -> bool {
+    ["LC_ALL", "LC_CTYPE", "LANG"].iter().find_map(|k| var(k).filter(|v| !v.is_empty()))
+        .is_some_and(|v| { let v = v.to_ascii_lowercase(); v.contains("utf-8") || v.contains("utf8") })
+}
+
 fn start(launch: &Launch, profile: &str, cache_dir: Option<&Path>, deadline: Instant, stopping: &AtomicBool, max: usize) -> Result<Process, String> {
     let jvm = matches!(launch, Launch::Jar { .. });
     let mut cmd = match launch {
@@ -352,6 +359,9 @@ fn start(launch: &Launch, profile: &str, cache_dir: Option<&Path>, deadline: Ins
     cmd.stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::inherit());
+    if cfg!(target_os = "linux") && !utf8_locale(|k| std::env::var(k).ok()) {
+        cmd.env("LC_ALL", "C.UTF-8");
+    }
     #[cfg(test)]
     if matches!(launch, Launch::Fixture(_)) { cmd.stderr(Stdio::null()); }
     #[cfg(windows)]
@@ -503,6 +513,15 @@ fn java_binary(resource_dir: Option<&Path>) -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_first_set_locale_variable_counts() {
+        let env = |vars: &'static [(&'static str, &'static str)]| move |k: &str| vars.iter().find(|(n, _)| *n == k).map(|(_, v)| v.to_string());
+        assert!(utf8_locale(env(&[("LANG", "de_DE.UTF-8")])));
+        assert!(utf8_locale(env(&[("LC_ALL", ""), ("LC_CTYPE", "C.utf8"), ("LANG", "C")])));
+        assert!(!utf8_locale(env(&[])));
+        assert!(!utf8_locale(env(&[("LC_ALL", "C"), ("LANG", "en_US.UTF-8")])));
+    }
 
     #[test]
     fn profile_names() {

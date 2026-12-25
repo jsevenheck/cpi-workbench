@@ -2,12 +2,14 @@
   import Gutter from './Gutter.svelte';
   import { paneSizes, paneColumns } from '../lib/split.svelte';
   import Editor from './Editor.svelte';
+  import { namesFile } from '../lib/paths';
   import { app, xsd, xslt, runXsd, deriveSchema, saveSchema, saveSchemaAs, savingEditor, saveInput, closeInput, closeEditorFile } from '../lib/store.svelte';
 
   const panes = paneSizes('xsd', [1, 1]);
 
-  let markers = $derived((xsd.result?.diagnostics ?? []).filter((d) => d.line && d.systemId && d.systemId !== 'input'
-    && d.systemId !== 'input.xml' && !d.systemId.endsWith('input.xml')));
+  // Of the open schema only: an error in an included one has its line in that file.
+  let markers = $derived((xsd.result?.diagnostics ?? []).filter((d) => d.line && d.systemId
+    && namesFile(d.systemId, xsd.schemaPath ?? 'schema.xsd', app.project?.files.map((f) => f.path))));
   let inputMarkers = $derived((xsd.result?.diagnostics ?? []).filter((d) => d.line && (d.systemId === 'input.xml' || d.systemId === 'input')));
   let dirty = $derived(xsd.schema !== xsd.savedSchema);
 

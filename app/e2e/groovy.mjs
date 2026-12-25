@@ -338,6 +338,10 @@ if (process.env.CPIWB_IFLOW_ZIP) {
       { adapter: 'ProcessDirect', address: '{{PD_Target}}', from: end('A'), to: [], unresolved: true },
       { adapter: 'ProcessDirect', address: '{{PD_Target}}', from: [], to: end('B'), unresolved: true },
       { adapter: 'JMS', address: 'Q_ORDERS', from: end('A'), to: end('B') }];
+    // A name read and set only by callers (IflowIndex.fromCallers): one value arrives, one does not.
+    const set = (iflow, arrives) => ({ iflow, arrives, why: `Why ${iflow}.`, sets: [{ element: 'S', node: 'S', name: `Step ${iflow}`, how: 'test' }] });
+    json.result.iflows[0].variables.push({ name: 'FromCaller', kind: 'header', sets: [], reads: [], notSet: true,
+      callers: [set('A', 'yes'), set('B', 'no')] });
     if (holdIndex) {
       const released = new Promise((r) => (releaseIndex = r));
       reachedHold();
@@ -350,6 +354,12 @@ if (process.env.CPIWB_IFLOW_ZIP) {
   await page.getByRole('button', { name: '← Overview' }).click({ timeout: 3000 }).catch(() => {});
   await page.waitForFunction(() => document.querySelectorAll('.wu .link-row').length === 3, null, { timeout: 10000 })
     .catch(async () => fail('links with the same unresolved address: ' + (await page.locator('.wu .link-row').count()) + ' rows'));
+  // What a ProcessDirect caller sets: a value that arrives needs no reason, one that does not gives it.
+  const fromCaller = page.locator('.wu table.vars tr', { hasText: 'FromCaller' });
+  const callerText = (await fromCaller.innerText()).replace(/\s+/g, ' ');
+  if (!/arrives from A: Step A/.test(callerText) || !/does not arrive from B: Step B test Why B\./.test(callerText) || callerText.includes('Why A')) {
+    fail('callers of a name that is not set here: ' + callerText);
+  }
   // A search that fails, even the first one, says so and keeps no earlier answer (re-review N01).
   failSearch = true;
   await page.getByLabel('Search the iFlows').fill('FailOnce');

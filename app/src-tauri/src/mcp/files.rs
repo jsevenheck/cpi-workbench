@@ -181,7 +181,8 @@ fn iflow_folder(zip: &Path, name: Option<&str>) -> String {
         Some(n) => n.to_string(),
         None => {
             let f = zip.file_name().map(|f| f.to_string_lossy().to_string()).unwrap_or_default();
-            f.strip_suffix(".zip").map(str::to_string).unwrap_or(f)
+            let stem = f.len().saturating_sub(4);
+            if f.get(stem..).is_some_and(|e| e.eq_ignore_ascii_case(".zip")) { f[..stem].to_string() } else { f }
         }
     };
     let mut out = String::new();
@@ -299,5 +300,7 @@ mod tests {
         assert_eq!(iflow_folder(Path::new("/d/Order Replication.zip"), None), "Order_Replication");
         assert_eq!(iflow_folder(Path::new("/d/x.zip"), Some("A b//c")), "A_b_c");
         assert_eq!(iflow_folder(Path::new("/d/Flow.v2.zip"), None), "Flow.v2");
+        assert_eq!(iflow_folder(Path::new("/d/Flow.ZIP"), None), "Flow");
+        assert_eq!(iflow_folder(Path::new("/d/é"), None), "_");
     }
 }

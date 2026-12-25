@@ -318,9 +318,12 @@ CPI, per step type, and what is not." })),
              kind: an overview of the addresses, credentials, queues, key aliases and files they use, with the number of \
              places and what {{parameters}} resolve to, each iFlow's externalized parameters, its headers and properties \
              (variables: where Content Modifier rows, ${header.x} / ${property.x} references, $name in the XPath of a Content Modifier row, Filter or Router (the header, else the property) and its scripts' literal \
-             getHeader / setHeader / getProperty / setProperty calls set or read each name; notSet: read, but no step of \
-             the iFlow sets it, so it comes from outside it; scripts are read as text, so names built at run time are \
-             missing) and the links between iFlows (links: each ProcessDirect address and JMS queue, parameters resolved, \
+             getHeader / setHeader / getProperty / setProperty calls set or read each name, and the constant names its Message \
+             Mappings give to getHeader, getProperty and custom functions; notSet: read, but no step of \
+             the iFlow sets it, so it comes from outside it; callers: the imported iFlows that call it through ProcessDirect \
+             and set that name, with arrives (yes, no, unknown) and why: a header crosses only if the called iFlow's \
+             Allowed Header(s), allowedHeaders, name it, a property does not; scripts are read as text, so names built at run time are \
+             missing; scriptsUnread: scripts and mappings not read, or not in full, and why) and the links between iFlows (links: each ProcessDirect address and JMS queue, parameters resolved, \
              with the iFlows whose receiver sends there, from, and whose sender listens, to; an empty side has no \
              imported iFlow; unresolved: a parameter without a value, so a shared name proves no connection). With query and/or kind: which adapters, steps and routes use a value (iFlow, element, \
              property key), a {{parameter}} resolved from parameters.prop, a Content Modifier table as its matching \
@@ -749,6 +752,11 @@ fn project_info(server: &Server, args: &Args) -> Result<Value, String> {
     if files.len() > MAX_FILES {
         info["filesTruncated"] = json!(files.len());
     }
+    // The engine lists so many files and folders at most; the ones beyond are not in the count above either.
+    if let Some(total) = listing["filesTotal"].as_u64().filter(|t| *t > listing["files"].as_array().map_or(0, |f| f.len() as u64)) {
+        info["filesNote"] = json!(format!("The project has {total} files and folders; only the first {} were read for this \
+            list. A file that is not listed can still be named by its path.", listing["files"].as_array().map_or(0, Vec::len)));
+    }
     info["files"] = Value::Array(files.into_iter().take(MAX_FILES).collect());
     if info.get("summary").is_none() {
         info["iflowSteps"] = Value::Array(steps);
@@ -787,10 +795,11 @@ fn where_used(server: &Server, args: &Args) -> Result<Value, String> {
         .into_iter().filter(|i| iflow.is_none_or(|f| i["iflow"] == f)).collect();
     let parameters = |index: &[Value]| -> Vec<Value> { index.iter()
         .map(|i| json!({ "iflow": i["iflow"], "name": i["name"], "error": i["error"], "parameters": i["parameters"] })).collect() };
-    // Headers and properties per iFlow, as the tab lists them; a script the reader could not open is named.
+    // Headers and properties per iFlow, as the tab lists them; a script or mapping the reader could not read is named.
     let variables = |index: &[Value]| -> Vec<Value> { index.iter().filter(|i| !i["variables"].as_array().is_none_or(Vec::is_empty)
         || !i["scriptsUnread"].as_array().is_none_or(Vec::is_empty))
-        .map(|i| json!({ "iflow": i["iflow"], "name": i["name"], "variables": i["variables"], "scriptsUnread": i["scriptsUnread"] })).collect() };
+        .map(|i| json!({ "iflow": i["iflow"], "name": i["name"], "allowedHeaders": i["allowedHeaders"], "variables": i["variables"],
+            "scriptsUnread": i["scriptsUnread"] })).collect() };
     // Each differing name's values once (not per parameter), for the names the shown parameters have.
     let parameter_values = |index: &[Value]| -> Vec<Value> {
         let names: std::collections::HashSet<&str> = index.iter().flat_map(|i| whereused::list(&i["parameters"]))
@@ -845,9 +854,9 @@ fn where_used(server: &Server, args: &Args) -> Result<Value, String> {
     // Headers and properties by name, also those only scripts use (as the tab does).
     if kind.is_none() {
         r["variables"] = json!(variables(&whereused::matching_variables(&index, query)));
-        // A name found in no script says nothing about scripts that could not be read: name them, as the tab does.
+        // A name found in no script says nothing about scripts and mappings that could not be read: name them, as the tab does.
         let unread: Vec<Value> = index.iter().flat_map(|i| i["scriptsUnread"].as_array().cloned().unwrap_or_default().into_iter()
-            .map(|u| json!(format!("{}: script {} not read: {}", i["iflow"].as_str().unwrap_or_default(), u["file"].as_str().unwrap_or_default(), u["error"].as_str().unwrap_or_default())))).collect();
+            .map(|u| json!(format!("{}: {} not read: {}", i["iflow"].as_str().unwrap_or_default(), u["file"].as_str().unwrap_or_default(), u["error"].as_str().unwrap_or_default())))).collect();
         if !unread.is_empty() {
             let mut w = r["warnings"].as_array().cloned().unwrap_or_default();
             w.extend(unread);

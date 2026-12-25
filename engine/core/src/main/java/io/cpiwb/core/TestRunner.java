@@ -106,7 +106,7 @@ public final class TestRunner {
         String name = dir.getFileName().toString();
         List<String> msgs = new ArrayList<>();
         try {
-            Map<String, Object> tc = Json.parseObject(Files.readString(caseFile, StandardCharsets.UTF_8));
+            Map<String, Object> tc = Json.parseObject(TextFiles.readSource(caseFile));
             name = Json.str(tc, "name", name);
             String profile = Json.str(tc, "profile", null);
             if (profile != null && !PROFILES.contains(profile)) {

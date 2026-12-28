@@ -1321,3 +1321,17 @@ fn assumed_defaults_match_the_tab() {
     assert!(flow::defaulted("encoder", &json!({ "scheme": "gzipCompress" })).is_empty());
     assert!(flow::defaulted("router", &json!({})).is_empty());
 }
+
+/// skills/cpi-iflow/SKILL.md tells agents which tools to call: it must name every tool the server has, and its
+/// description must stay within the 1024 characters skill clients accept.
+#[test]
+fn the_skill_names_every_tool() {
+    let skill = include_str!("../../../../skills/cpi-iflow/SKILL.md").replace("\r\n", "\n");
+    for t in super::tools::definitions() {
+        let name = t["name"].as_str().unwrap();
+        assert!(skill.contains(&format!("`{name}`")), "the skill does not name {name}");
+    }
+    let front = skill.strip_prefix("---\nname: cpi-iflow\ndescription: >-\n").expect("front matter");
+    let description: Vec<&str> = front.split("\n---\n").next().unwrap().lines().map(str::trim).collect();
+    assert!(description.join(" ").len() <= 1024);
+}

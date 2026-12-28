@@ -3,7 +3,7 @@ title: "Script hints and ProcessDirect header checks say only what SAP's public 
 author: Claude
 date: 2026-12-24
 branch: claude/pensive-hypatia-b1humy
-cost: { minutes: 66, tokens: 2110068 }
+cost: { minutes: 72, tokens: 2364640 }
 id: l-facef385
 scope: repo
 status: active
@@ -34,6 +34,9 @@ In the code: `MappingVariables.java`, called by `IflowIndex.variables`; evidence
 - Code and data files lose a leading byte order mark, message bodies keep it: a script on a tenant would see it in the body, and nobody has checked what CPI does with it.
 - A schema with errors of its own rules is refused, although Java's factory carries on when an error handler only collects. That limit of 5,000 nodes in Java's parser is explained, not lifted: whether a tenant has it is unknown.
 - What found the bugs was running all of SAP's public exports, scripts and schemas through the engines and comparing, more than reading the code: ZIP entries without compression, byte order marks, schemas with errors.
+- A skill file for coding agents (the user's request, 2026-12-28), short, without repeating the tool descriptions. It asks for evidence per step (tool and runId), because a skill cannot enforce tool use and a table makes a skipped run visible.
+- The user, 2026-12-28: agents such as Claude Code already generate iFlow folders and ZIPs on their own, without instructions on the format. So the skill does not forbid archives and does not describe the format; it has the agent check its own ZIP with import_iflow, iflow_diagram and runs of the imported steps.
+- SAP's design guidelines page could not be read (it renders only with scripts), so the skill links it and marks its own rules as not SAP's wording.
 
 ## Watch out
 - help.sap.com pages are empty to a fetcher and SAP Community answers 403. The same SAP Help pages are readable as Markdown in the public GitHub repository SAP-docs/btp-integration-suite (docs/ci/index.md is the index).
@@ -47,6 +50,10 @@ The same elements come with and without the namespace `urn:sap-com:xi`; a reader
 - The slow-upload test of the HTTP server can fail when Maven runs beside other heavy jobs; alone it passes.
 
 In the code: IflowImport.stage, TextFiles.withoutBom, XsdStep, namesFile in app/src/lib/paths.ts, utf8_locale in app/src-tauri/src/engine.rs.
+- A local import only shows the workbench can read the ZIP. No agent-written ZIP has been uploaded to a tenant.
+- Tried with headless Claude Code only; not in Codex or Hermes.
+
+In the code: skills/cpi-iflow/SKILL.md; a test in app/src-tauri/src/mcp/tests.rs requires every tool name in it; docs/mcp.md "Skill for agents".
 
 ## Tried and ruled out
 Claiming a market gap ("no tool reads .mmap offline"): a GitHub code search for `UsedFuncLib` shows several projects with a parser of their own.

@@ -211,6 +211,25 @@ Other requests that work this way:
 
 The prompt **develop_step** (in Claude Desktop under **+**) starts this with a task, an iFlow and an input.
 
+## Skill for agents
+
+[`skills/cpi-iflow/SKILL.md`](../skills/cpi-iflow/SKILL.md) is an [Agent Skill](https://agentskills.io): a short working
+method for building iFlows (run every step on the simulator, report evidence per step, say what is not tested), so you
+need not repeat it in each request. It does not replace the server; set that up first ([Setup](#setup)).
+
+Copy the folder `skills/cpi-iflow` to where your client looks for skills:
+
+| Client | Folder | Documentation |
+|---|---|---|
+| Claude Code | `~/.claude/skills/cpi-iflow/`, or `.claude/skills/cpi-iflow/` in a project | [Skills](https://code.claude.com/docs/en/skills) |
+| Codex | `~/.agents/skills/cpi-iflow/`, or `.agents/skills/cpi-iflow/` in a repository | [Build skills](https://learn.chatgpt.com/docs/build-skills) |
+| Hermes Agent | `~/.hermes/skills/cpi-iflow/` | [Skills system](https://hermesagent.com/docs/user-guide/features/skills) |
+
+Other clients that read `SKILL.md` folders can take it too. The paths are from the linked pages (2026-12-28). Tried on that
+day with headless Claude Code on Linux (the skill loaded on its own for a task that did not name the tools); not tried
+in Codex or Hermes. A skill is an instruction, not an enforcement: an agent can still skip a tool.
+The evidence table it asks for (tool and `runId` per step) shows where that happened.
+
 ## Tools
 
 The run tools are the app's tabs, with the same inputs and the same engine calls. The file tools give an

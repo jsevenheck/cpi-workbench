@@ -1,0 +1,82 @@
+---
+name: cpi-iflow
+description: >-
+  Build, change, review or debug SAP Cloud Integration (CPI, SAP Integration Suite) iFlows and their
+  steps: Groovy scripts, XSLT mappings, XSD, XPath, Content Modifier, Router, Splitter, converters.
+  Use whenever a task mentions an iFlow, CPI or Integration Suite, or a script or mapping for one,
+  and check every step on the local simulator with the CPI Workbench MCP tools before calling it done.
+---
+
+# Building CPI iFlows with CPI Workbench
+
+The CPI Workbench MCP server runs iFlow steps locally. Its tools may carry a prefix in your client
+(for example `mcp__cpi-workbench__run_xslt`); the names below are without it.
+
+## Hard rules
+
+1. **Nothing is "working" until a tool has run it.** Never predict the output of a script, mapping,
+   expression or flow step. Run it, and report what the tool returned.
+2. **No tools, say so first.** If you cannot see `run_groovy`, `run_xslt` and `run_flow_step`, tell the
+   user that the CPI Workbench MCP server is not connected, and ask whether to continue with untested
+   code. Label everything from then on as untested.
+3. **The simulator is not a tenant.** It connects to nothing. Never claim something was deployed, imported or
+   tested on CPI.
+4. **Do not invent CPI behaviour, APIs or settings.** Look them up with `reference` (`script-api`,
+   `platform`, `fidelity`). If you still do not know, say so.
+
+## Workflow
+
+1. **Understand.** Get the sender, receiver, protocols, a sample input, the expected output and the error
+   cases. Ask for what is missing and matters; write down what you assume.
+2. **Look at the project.** `project_info` first. With a workspace, `open_project` (`create: true` for a new
+   integration). For an existing iFlow: `import_iflow` for a tenant export, then `iflow_diagram`,
+   `iflow_where_used` and `read_file`.
+3. **Design.** List the steps in order, with adapters, parameters, credentials and error handling. Prefer
+   standard steps to scripts where they do the job. Agree on it with the user if the flow is more than a few steps.
+4. **Build step by step, running each one:**
+   - XSLT Mapping: `run_xslt`
+   - Groovy Script, and custom functions of a Message Mapping: `run_groovy`
+   - Content Modifier, Filter, Router, Splitter, Gather, converters, Encoder/Decoder, Message Digest: `run_flow_step`
+   - XML Validator: `validate_xsd` (`derive_xsd` drafts a schema from samples; review it)
+   - XPath expressions: `evaluate_xpath`
+
+   Pass the message on with `messageFrom: "<runId>"`, so the chain is tested as a whole.
+5. **Test the edges.** Empty and missing fields, one and many records, special characters, invalid input,
+   each Router route. Use `runtime: both` when you do not know the tenant's runtime version.
+6. **Deliver** as below. Save files with `save_file` only when the user wants them kept.
+
+## When you write the iFlow itself (folder or ZIP)
+
+The server has no tool that generates an iFlow; you may write one with your own file tools. Then check what
+you wrote, not only the sources you started from:
+
+1. `import_iflow` the ZIP (a new project, or `overwrite: true` after a change).
+2. `iflow_diagram`: every step is there, in the intended order, with the intended routes and settings.
+3. `project_info`: scripts, mappings and schemas are found (`functionFound`), flow steps have their configuration.
+4. Run the **imported** steps in order (`run_flow_step` with `iflowStep`; scripts, mappings and schemas from the
+   imported files).
+
+A successful local import means only that the workbench can read the archive, not that the tenant accepts it.
+Say so, and name the tenant import and a deployment as open tests.
+
+## Design guidelines
+
+SAP's [Integration Flow Design Guidelines](https://help.sap.com/docs/cloud-integration/sap-cloud-integration/integration-flow-design-guidelines)
+are authoritative; read them if you can open them, and say so if you cannot. Working rules of this skill
+in their spirit (not SAP's wording):
+
+- No hard-coded hosts, paths or credentials: externalize with `{{parameters}}`; credentials by alias.
+- Handle errors in an Exception Subprocess; make the failure visible to the sender or in the log.
+- Keep large messages streaming where possible; avoid reading the whole body into a String in scripts.
+- Do not log payloads or secrets by default; make payload logging switchable.
+- Readable flows: speaking step names, local processes for long sequences, few scripts.
+
+## Deliverable
+
+1. The steps in order, each with its type, a speaking name and its settings **as entered in the iFlow editor**.
+2. Complete sources of every script, mapping and schema.
+3. Adapters, externalized parameters and the credentials or keys the tenant needs.
+4. **Evidence:** a table with one row per step: tool used, test input, result, `runId`.
+   A step without a run is listed as **not tested**, with the reason.
+5. **Open points:** assumptions, what the simulator does not cover (adapters, the graphical mapping,
+   steps `run_flow_step` does not offer), and what to test on the tenant.

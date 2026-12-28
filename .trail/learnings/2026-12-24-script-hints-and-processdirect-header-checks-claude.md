@@ -3,7 +3,7 @@ title: "Script hints and ProcessDirect header checks say only what SAP's public 
 author: Claude
 date: 2026-12-24
 branch: claude/pensive-hypatia-b1humy
-cost: { minutes: 72, tokens: 2364640 }
+cost: { minutes: 82, tokens: 2380600 }
 id: l-facef385
 scope: repo
 status: active
@@ -37,6 +37,7 @@ In the code: `MappingVariables.java`, called by `IflowIndex.variables`; evidence
 - A skill file for coding agents (the user's request, 2026-12-28), short, without repeating the tool descriptions. It asks for evidence per step (tool and runId), because a skill cannot enforce tool use and a table makes a skipped run visible.
 - The user, 2026-12-28: agents such as Claude Code already generate iFlow folders and ZIPs on their own, without instructions on the format. So the skill does not forbid archives and does not describe the format; it has the agent check its own ZIP with import_iflow, iflow_diagram and runs of the imported steps.
 - SAP's design guidelines page could not be read (it renders only with scripts), so the skill links it and marks its own rules as not SAP's wording.
+- From another agent session the user quoted (2026-12-28), which built iFlows without the workbench by copying the layout and versions of exported SAP artefacts. After a tenant test its approach was rebuilt, among other things on the 2.x script step. So the skill treats 1.x and 2.x as different steps and forbids writing archive structure or versions from memory.
 
 ## Watch out
 - help.sap.com pages are empty to a fetcher and SAP Community answers 403. The same SAP Help pages are readable as Markdown in the public GitHub repository SAP-docs/btp-integration-suite (docs/ci/index.md is the index).
@@ -54,6 +55,9 @@ In the code: IflowImport.stage, TextFiles.withoutBom, XsdStep, namesFile in app/
 - Tried with headless Claude Code only; not in Codex or Hermes.
 
 In the code: skills/cpi-iflow/SKILL.md; a test in app/src-tauri/src/mcp/tests.rs requires every tool name in it; docs/mcp.md "Skill for agents".
+- That report is the other session's own account; nothing of it was checked here. What the skill says about the simulator (v2 import, ProcessDirectService not simulated) was checked in the engine sources.
+
+In the code: skills/cpi-iflow/SKILL.md.
 
 ## Tried and ruled out
 Claiming a market gap ("no tool reads .mmap offline"): a GitHub code search for `UsedFuncLib` shows several projects with a parser of their own.

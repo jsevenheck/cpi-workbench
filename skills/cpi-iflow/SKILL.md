@@ -47,8 +47,10 @@ The CPI Workbench MCP server runs iFlow steps locally. Its tools may carry a pre
 
 ## When you write the iFlow itself (folder or ZIP)
 
-The server has no tool that generates an iFlow; you may write one with your own file tools. Then check what
-you wrote, not only the sources you started from:
+The server has no tool that generates an iFlow; you may write one with your own file tools. Do not write the
+archive's structure or the step and adapter versions from memory: take them from an export of the user's
+tenant or from a package SAP publishes, ask for one if you have none, and say which you used. Then check
+what you wrote, not only the sources you started from:
 
 1. `import_iflow` the ZIP (a new project, or `overwrite: true` after a change).
 2. `iflow_diagram`: every step is there, in the intended order, with the intended routes and settings.
@@ -58,6 +60,22 @@ you wrote, not only the sources you started from:
 
 A successful local import means only that the workbench can read the archive, not that the tenant accepts it.
 Say so, and name the tenant import and a deployment as open tests.
+
+## Groovy Script 1.x and 2.x
+
+They are different steps. Decide which one the iFlow uses before writing (an existing script's import or
+step settings; for a new one ask, or state your choice), and run the script on that runtime.
+
+| | 1.x | 2.x |
+|---|---|---|
+| Groovy | 2.4 | 4.0 |
+| Import | `com.sap.gateway.ip.core.customdev.util.Message` | `com.sap.it.script.v2.api.Message` |
+| `runtime` | `groovy-1.x` | `groovy-2.x` |
+
+- `runtime: both` shows what differs, but a script with the wrong import for its step is not proven by it.
+- ProcessDirect calls from a 2.x script (`ProcessDirectService`) are not simulated: they stop with
+  `UnsupportedInSimulator`. Test the code around the call and list the call as not tested.
+- SAP does not support 2.x scripts in Message Mappings: write mapping functions for 1.x.
 
 ## Design guidelines
 

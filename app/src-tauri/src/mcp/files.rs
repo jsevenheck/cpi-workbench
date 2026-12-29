@@ -228,7 +228,9 @@ pub fn import_iflow(server: &Server, args: &Args) -> Result<Value, String> {
         .filter(|s| s["iflow"].as_str().is_some_and(|i| folders.iter().any(|f| f == i))).cloned().collect();
     super::tools::mark_functions(server, &mut steps);
     Ok(json!({ "kind": r["kind"], "imported": r["imported"], "files": r["files"], "steps": steps,
-        "valueMappings": r["valueMappings"], "skipped": r["skipped"], "kept": r["kept"] }))
+        "valueMappings": r["valueMappings"], "skipped": r["skipped"], "kept": r["kept"],
+        "warnings": r["warnings"].as_array().into_iter().flatten()
+            .filter(|w| folders.iter().any(|f| w["iflow"] == f.as_str())).cloned().collect::<Vec<Value>>() }))
 }
 
 /// The folders directly inside the workspace, by name; hidden ones (`.git`) left out.

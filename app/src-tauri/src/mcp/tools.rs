@@ -130,6 +130,13 @@ e.g. [[\"A\", \"B\"], [\"C\"]], whose entries are strings, {\"suppress\": true} 
 holds the returned value or the output queue in the same form." })),
     ]);
     message_properties(&mut groovy, true);
+    groovy.insert("iflowId".into(), json!({ "type": "string", "description": "Script 2.x: the iFlow's technical id, which \
+message.exchange.context.name returns. Default: the Bundle-SymbolicName of the iFlow under iflows/ that holds scriptPath, \
+else SimulatedIFlow." }));
+    groovy.insert("processDirect".into(), json!({ "type": "array", "items": { "type": "object" }, "description": "Script 2.x: \
+the answers of ProcessDirectService calls, nothing is called: [{\"address\": \"/x\", \"body\": \"...\"}] or \
+{\"address\": \"/x\", \"error\": \"message\"} to raise ProcessDirectInvocationException. The result's processDirectCalls \
+lists what the script sent. A call to an address without an answer is UnsupportedInSimulator." }));
     groovy.insert("bodyType".into(), json!({ "type": "string", "enum": ["String", "byte[]", "InputStream"],
         "description": "The Java type of the incoming body, what message.getBody() without a class returns: String, \
 byte[] or InputStream. InputStream gives Camel's InputStreamCache, the type a tenant's HTTPS sender handed on (reference \
@@ -712,7 +719,13 @@ fn project_info(server: &Server, args: &Args) -> Result<Value, String> {
     const MAX_FILES: usize = 1000;
     let mut files: Vec<Value> = listing["files"].as_array().into_iter().flatten()
         .filter(|f| f["dir"] != true).map(|f| f["path"].clone()).collect();
-    let mut steps: Vec<Value> = engine_call(server, rt, "iflow.steps", json!({}))?["steps"].as_array().cloned().unwrap_or_default();
+    let listed_steps = engine_call(server, rt, "iflow.steps", json!({}))?;
+    let mut steps: Vec<Value> = listed_steps["steps"].as_array().cloned().unwrap_or_default();
+    let warnings: Vec<Value> = listed_steps["warnings"].as_array().into_iter().flatten()
+        .filter(|w| only.is_none_or(|i| w["iflow"] == i)).cloned().collect();
+    if !warnings.is_empty() {
+        info["warnings"] = Value::Array(warnings);
+    }
     // Every folder with an iFlow model, also one without runnable steps (only adapter calls).
     let mut iflows: Vec<String> = Vec::new();
     let models = files.iter().filter_map(|f| f.as_str()?.strip_prefix("iflows/")?.split_once("/src/main/resources/scenarioflows/integrationflow/"));
@@ -914,6 +927,8 @@ fn run_groovy(server: &Server, args: &Args) -> Result<Value, String> {
         "input": message(server, args)?,
         "options": { "bodyType": body_type },
         "args": args.get("args").cloned().unwrap_or(json!([])),
+        "iflowId": str_arg(args, "iflowId").map(str::to_string),
+        "processDirect": args.get("processDirect").cloned().unwrap_or(json!([])),
     });
     let mut r = on_runtimes(server, &pick(args, "runtime", GROOVY_RUNTIMES, detected), "groovy.run", params)?;
     // The engine's `functions` lists only Message Mapping functions; by that name an agent took it for all of them.

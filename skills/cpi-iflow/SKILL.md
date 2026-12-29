@@ -49,26 +49,44 @@ The CPI Workbench MCP server runs iFlow steps locally. Its tools may carry a pre
    each Router route. Use `runtime: both` when you do not know the tenant's runtime version.
 6. **Deliver** as below. Save files with `save_file` only when the user wants them kept.
 
+Change the project's files with `save_file` (`overwrite: true` to replace one), not with scripts, `sed` or
+shell redirects.
+
 ## When you write the iFlow itself (folder or ZIP)
 
-Delivering the iFlow as a ZIP the user can import into the tenant is welcome. The server has no tool that
-generates one: write it with your own file tools. Do not write the
-archive's structure or the step and adapter versions from memory: take them from an export of the user's
-tenant or from a package SAP publishes, ask for one if you have none, and say which you used. Then check
-what you wrote, not only the sources you started from. For a 2.x script step, the best template is one the
-user creates in the tenant's editor and downloads.
+Delivering the iFlow as a ZIP the user can import into the tenant is welcome. **Build an importable skeleton
+first** — manifest, `.iflw`, ZIP, `import_iflow` — with every artifact present and the scripts still minimal.
+Only then refine the scripts. A tested script without an importable artifact is no delivery.
 
-Keep the artifact as a folder of sources and build the ZIP from it, with `META-INF/` and `src/` at the top
-of the archive; change the sources, then rebuild. A script collection is an artifact of its own, and
-`import_iflow` does not take one by itself: run its scripts with `run_groovy` from your source files.
+The server has no tool that generates or zips an artifact: write the files with `save_file` and zip them with
+your shell. Do not write the structure or the step and adapter versions from memory. Start from, in this order:
+an export of the user's tenant, a package SAP publishes, or the [`templates/`](templates/README.md) next to this
+file (a script collection and an iFlow that uses it; not verified on a tenant). Say which you used. For a 2.x
+script step, the best template is one the user creates in the tenant's editor and downloads.
 
-Before the import, check what a local import does not: sender and receiver names contain no spaces (the
-tenant's editor reports an error), and well-formed XML alone says nothing about the editor accepting it.
+**Archive layout.** One ZIP per artifact, with these at the top, not inside a folder:
 
-1. `import_iflow` the ZIP (a new project, or `overwrite: true` after a change).
+```
+META-INF/MANIFEST.MF
+src/main/resources/...
+.project
+```
+
+Zip the folder's contents (`cd <folder> && zip -r ../<name>.zip .`). Without a shell, ask the user to do that.
+Keep the folder of sources; change it, then rebuild.
+
+A script collection is an artifact and a ZIP of its own. `import_iflow` takes it alone (it has no steps);
+import it under its id (`name`, or the ZIP's file name), because an iFlow's script step finds it by that
+folder name (`scriptBundleId`).
+
+Before the tenant import, check what a local import does not: well-formed XML alone says nothing about the
+editor accepting it. `import_iflow` and `project_info` report `warnings`, such as a space in a sender or receiver
+name (the tenant's editor reports an error).
+
+1. `import_iflow` each ZIP (`overwrite: true` after a change).
 2. `iflow_diagram`: every step is there, in the intended order, with the intended routes and settings.
 3. `project_info`: scripts, mappings and schemas are found (`fileFound`, `functionFound`), a script step's
-   `profile` is the version you meant, flow steps have their configuration.
+   `profile` is the version you meant, flow steps have their configuration, no `warnings`.
 4. Run the **imported** steps in order (`run_flow_step` with `iflowStep`; scripts, mappings and schemas from the
    imported files).
 
@@ -87,9 +105,14 @@ step settings; for a new one ask, or state your choice), and run the script on t
 | `runtime` | `groovy-1.x` | `groovy-2.x` |
 
 - `runtime: both` shows what differs, but a script with the wrong import for its step is not proven by it.
-- ProcessDirect calls from a 2.x script (`ProcessDirectService`) are not simulated: they stop with
-  `UnsupportedInSimulator`. Test the code around the call and list the call as not tested.
-- `message.exchange` in a 2.x script (for the iFlow's name, for instance) is not simulated either.
+- 2.x only, reported from a tenant: a script can live in a Script Collection that the iFlow uses;
+  `message.getExtensionFunctions(ProcessDirectService).invokeProcessDirect(address, inputStream)` calls a
+  ProcessDirect flow and the answer is read with `.content`; `message.exchange.context.name` is the iFlow's
+  technical id. Nothing else of `message.exchange` is confirmed or simulated.
+- In `run_groovy`, give `processDirect` (answer or error per address) and check `processDirectCalls`; nothing is
+  really called. `iflowId` sets the context name. A call without a given answer is `UnsupportedInSimulator`.
+- Read JSON as a stream (`new JsonSlurper().parse(message.getBody(java.io.Reader))`): the tenant's editor warns
+  about a JsonSlurper on a String.
 - SAP does not support 2.x scripts in Message Mappings: write mapping functions for 1.x.
 
 ## Design guidelines

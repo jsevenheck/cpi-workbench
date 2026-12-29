@@ -305,8 +305,15 @@ come with the app; **Save** asks where to keep them, once a project is open. As 
   * console output (`println`, `System.out`), imports that nothing uses or that are repeated, and resource paths that
     start with `src/main/resources`.
 
-  They follow SAP's public documentation, not the editor's own list, so the tenant can report more. The run is not
+  On 1.x and 2.x there is also a hint for a `JsonSlurper` that reads the body as a String: a tenant's editor warns
+  about it (reported from a tenant, [plan](plan.md) F73).
+
+  The guideline hints follow SAP's public documentation, not the editor's own list, so the tenant can report more. The run is not
   affected: a class a tenant offers still loads.
+
+  On 2.x, `message.exchange.context.name` runs here and returns the iFlow's name in the project, else `SimulatedIFlow`.
+  A ProcessDirect call needs a given answer, which only MCP's `run_groovy` can give; in the app it stops with
+  `UnsupportedInSimulator`.
 
   On 2.x, the compile error for one of the old names says what Groovy 4 calls it. Scripts are read as text for
   these hints; nothing is compiled for them. 1.x and 2.x both run on Java 21 (F48), so Java version changes are

@@ -674,11 +674,65 @@ class ScriptRunnerTest {
             Map<String, Object> x = run(ext, in("", List.of(), List.of()), null);
             assertTrue(Json.write(x).contains("UnsupportedInSimulator: ProcessDirectService"), () -> Json.write(x));
 
-            Map<String, Object> y = run(IMPORT + "def Message processData(Message message) {\n"
-                    + "  message.setHeader('flow', message.exchange?.context?.name)\n  return message\n}",
-                    in("", List.of(), List.of()), null);
-            assertTrue(Json.write(y).contains("UnsupportedInSimulator: message.exchange"), () -> Json.write(y));
         }
+    }
+
+    @Test
+    void exchangeAndProcessDirectOfAV2Script() throws Exception {
+        if (!V2) {
+            return;
+        }
+        String script = IMPORT + "import com.sap.it.script.v2.api.extensions.ProcessDirectService\n"
+                + "import com.sap.it.script.v2.api.exceptions.ProcessDirectInvocationException\n"
+                + "def Message processData(Message message) {\n"
+                + "  message.setHeader('flow', message.exchange.context.name)\n"
+                + "  try {\n"
+                + "    def answer = message.getExtensionFunctions(ProcessDirectService)\n"
+                + "        .invokeProcessDirect('/echo', new ByteArrayInputStream('ping'.bytes))\n"
+                + "    message.setBody(answer.content.getText('UTF-8'))\n"
+                + "  } catch (ProcessDirectInvocationException e) {\n"
+                + "    message.setHeader('failed', e.message)\n"
+                + "  }\n"
+                + "  return message\n}";
+        String ok = runSimulated(script, "Order_Sync", List.of(Map.of("address", "/echo", "body", "pong")));
+        assertTrue(ok.contains("Order_Sync") && ok.contains("pong") && ok.contains("processDirectCalls")
+                && ok.contains("ping"), ok);
+        String failed = runSimulated(script, "Order_Sync", List.of(Map.of("address", "/echo", "error", "boom")));
+        assertTrue(failed.contains("\"failed\"") && failed.contains("boom"), failed);
+        String unanswered = runSimulated(script, "Order_Sync", List.of());
+        assertTrue(unanswered.contains("UnsupportedInSimulator: ProcessDirectService.invokeProcessDirect(/echo)"), unanswered);
+        String noId = runSimulated(script, null, List.of(Map.of("address", "/echo", "body", "pong")));
+        assertTrue(noId.contains("SimulatedIFlow") && noId.contains("A tenant returns the iFlow's technical id"), noId);
+        assertFalse(ok.contains("A tenant returns the iFlow's technical id"), ok);
+        Exception headers = assertThrows(Exception.class, () -> runSimulated(script, "Order_Sync",
+                List.of(Map.of("address", "/echo", "headers", Map.of()))));
+        assertTrue(headers.getMessage().contains("processDirect takes address, body and error, not 'headers'"),
+                headers.getMessage());
+        String other = runSimulated(IMPORT + "def Message processData(Message message) {\n"
+                + "  message.exchange.pattern\n  return message\n}", "Order_Sync", List.of());
+        assertTrue(other.contains("UnsupportedInSimulator: message.exchange.pattern"), other);
+    }
+
+    private static String runSimulated(String script, String iflowId, List<Map<String, Object>> answers) throws Exception {
+        Map<String, Object> extra = new java.util.LinkedHashMap<>();
+        if (iflowId != null) {
+            extra.put("iflowId", iflowId);
+        }
+        extra.put("processDirect", answers);
+        return Json.write(run(script, in("", List.of(), List.of()), extra));
+    }
+
+    @Test
+    void jsonSlurperOnAStringIsHinted() throws Exception {
+        String head = IMPORT + "import groovy.json.JsonSlurper\ndef Message processData(Message message) {\n";
+        for (String read : List.of("parseText(message.getBody(String))", "parse(message.getBody(java.lang.String).bytes)")) {
+            Map<String, Object> r = run(head + "  new JsonSlurper()." + read + "\n  return message\n}",
+                    in("{}", List.of(), List.of()), null);
+            assertTrue(Json.write(r).contains("JsonSlurper reads the body as a String"), () -> Json.write(r));
+        }
+        Map<String, Object> stream = run(head + "  new JsonSlurper().parse(message.getBody(java.io.Reader))\n"
+                + "  return message\n}", in("{}", List.of(), List.of()), null);
+        assertFalse(Json.write(stream).contains("JsonSlurper reads the body"), () -> Json.write(stream));
     }
 
     @Test

@@ -336,7 +336,9 @@ fn reference_topics_come_from_the_sources() {
         "`String getMappedValue(String sourceAgency, String sourceIdentifier, String sourceValue, String targetAgency, String targetIdentifier)`",
         "`UserCredential getUserCredential(String alias) throws SecureStoreException`",
         "`String getNextValuefromNumberRange(String name, String correlationId) throws NumberRangeConfigException`",
-        "## interface com.sap.it.api.mapping.MappingContext", "## com.sap.it.api.keystore.KeystoreService"] {
+        "## interface com.sap.it.api.mapping.MappingContext", "## com.sap.it.api.keystore.KeystoreService",
+        "`Payload invokeProcessDirect(String address, InputStream content) throws ProcessDirectInvocationException`",
+        "`InputStream getContent()`", "## com.sap.it.script.v2.api.exceptions.ProcessDirectInvocationException"] {
         assert!(api.contains(member), "{member} missing from:
 {api}");
     }

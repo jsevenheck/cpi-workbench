@@ -1,0 +1,11 @@
+Manifest-Version: 1.0
+Bundle-ManifestVersion: 2
+Bundle-Name: Template_IFlow
+Bundle-SymbolicName: Template_IFlow
+Bundle-Version: 1.0.0
+SAP-BundleType: IntegrationFlow
+SAP-NodeType: IFLMAP
+SAP-RuntimeProfile: iflmap
+Require-Capability: scriptcollection.Template_Scripts;resolution:=opti
+ onal;bundleType:String="ScriptCollection";source:String="reference"
+

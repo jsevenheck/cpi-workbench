@@ -27,6 +27,10 @@ const PLATFORM_SOURCES: &[(&str, &str)] = &[
     ("service", include_str!("../../../../engine/groovy/src/api-common/java/com/sap/it/api/pd/BinaryData.java")),
     ("service", include_str!("../../../../engine/groovy/src/api-common/java/com/sap/it/api/keystore/KeystoreService.java")),
     ("service", include_str!("../../../../engine/groovy/src/api-common/java/com/sap/it/api/nrc/NumberRangeConfigurationService.java")),
+    ("v2", include_str!("../../../../engine/groovy/src/api-v2/java/com/sap/it/script/v2/api/extensions/ProcessDirectService.java")),
+    ("v2", include_str!("../../../../engine/groovy/src/api-v2/java/com/sap/it/script/v2/api/Payload.java")),
+    ("v2", include_str!("../../../../engine/groovy/src/api-v2/java/com/sap/it/script/v2/api/exceptions/ProcessDirectInvocationException.java")),
+    ("v2", include_str!("../../../../engine/groovy/src/api-v2/java/com/sap/it/script/v2/api/extensions/ExchangeExtensionFunctions.java")),
 ];
 
 /// The member lists of `completions.ts` and what they belong to.
@@ -121,7 +125,11 @@ Other services raise InvalidContextException.\n\
 * Message Mapping functions (scripts of a graphical Message Mapping; the mapping itself is not simulated): \
 `def String f(String a, MappingContext context)` is called with single values, \
 `def void f(String[] values, Output output, MappingContext context)` once per context. \
-run_groovy takes their arguments as `args`.\n");
+run_groovy takes their arguments as `args`.\n\
+* Script API v2 extensions: `message.getExtensionFunctions(ProcessDirectService).invokeProcessDirect(address, inputStream)` \
+returns a `Payload`. The simulator calls no other flow: run_groovy takes the answer or the error per address in \
+`processDirect` and lists what was sent in processDirectCalls. `message.exchange.context.name` is the iFlow's technical \
+id (run_groovy: `iflowId`); nothing else of `message.exchange` is simulated.\n");
     for (list, title) in MEMBER_LISTS {
         out.push_str(&format!("\n## {title}\n\n"));
         for (ret, name, params) in ts_members(COMPLETIONS, list) {

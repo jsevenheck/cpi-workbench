@@ -12,7 +12,14 @@ of its version.
 
 - **A skill for coding agents** (`skills/cpi-iflow/SKILL.md`): how to build iFlows with the MCP tools, with every step run
   on the simulator and listed with its evidence, also for an iFlow ZIP the agent writes itself. Copy it into Claude Code, Codex, Hermes or another client that reads
-  Agent Skills ([MCP server](docs/mcp.md#skill-for-agents)). The release carries it as `cpi-iflow-skill.zip`.
+  Agent Skills ([MCP server](docs/mcp.md#skill-for-agents)). The release carries it as `cpi-iflow-skill.zip`, with
+  template sources of a script collection and an iFlow that uses it (not verified on a tenant).
+- **MCP: ProcessDirect and the iFlow's name in 2.x scripts.** `run_groovy` takes an answer or an error per
+  ProcessDirect address (`processDirect`) and lists what the script sent; nothing is called.
+  `message.exchange.context.name` returns the iFlow's id (`iflowId`, else that of the script's iFlow in the project),
+  as reported from a tenant. `reference` `script-api` lists the 2.x extension signatures.
+- **Hints for two errors the tenant's editor shows:** a `JsonSlurper` that reads a String (Groovy lint), and a sender
+  or receiver name with a space (`warnings` in MCP's `project_info` and `import_iflow`).
 - **Groovy lint: SAP's upgrade readiness guidelines.** On 1.x and 2.x, the hints now also name what SAP's script editor
   checks under *Upgrade Readiness*: the class groups its documentation calls unsupported (`groovy.sql`, `net.sf.saxon`,
   Spring, Quartz, OSGi, HikariCP, BouncyCastle, OpenSAML signatures, Jasypt, IAIK, Apache SSHD, JSch), `System.exit`,
@@ -31,8 +38,8 @@ of its version.
   without a reader or not at all, so it looked unused. The names a mapping gives to `getHeader`, `getProperty` and its
   custom functions now count, as do those its functions set; what cannot be followed is listed as *Not read*. The same in
   MCP's `iflow_where_used`.
-- **Groovy Script 2.x: `message.exchange`** failed with a `MissingPropertyException`; it now says
-  `UnsupportedInSimulator`. The access is still not simulated.
+- **Groovy Script 2.x: `message.exchange`** failed with a `MissingPropertyException`. `context.name` now runs; the rest
+  says `UnsupportedInSimulator`.
 - **Groovy lint: quotes and `//` in a slashy string** (`/https?:\/\//`) no longer hide the rest of the line from the hints.
 - **Import of ZIP files with uncompressed entries.** Some tools write entries whose size follows the data; the import
   refused such an export (*only DEFLATED entries can have EXT descriptor*).

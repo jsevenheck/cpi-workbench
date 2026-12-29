@@ -159,6 +159,19 @@ public final class ScriptRunner {
         MessageSupport<?> message = null;
         if (mapping == null) {
             message = newMessage(fn.getParameterTypes()[0], exchange, diags);
+            List<Map<String, Object>> answers = new ArrayList<>();
+            for (Object o : Json.arr(req, "processDirect")) {
+                @SuppressWarnings("unchecked")
+                Map<String, Object> answer = (Map<String, Object>) o;
+                for (String field : answer.keySet()) {
+                    if (!List.of("address", "body", "error").contains(field)) {
+                        // The published Payload has getContent() only, so a script could not read response headers.
+                        throw new IllegalArgumentException("processDirect takes address, body and error, not '" + field + "'.");
+                    }
+                }
+                answers.add(answer);
+            }
+            message.simulate(iflowId(req, baseDir, path), answers);
             message.setAttachments(attachments(Json.obj(req, "input")));
             message.setSoapHeaders(soapHeaders(Json.obj(req, "input")));
         }
@@ -558,6 +571,10 @@ public final class ScriptRunner {
         }
         platform.notes().forEach(n -> diags.add(Diagnostic.info(n)));
         platform.warnings().forEach(w -> diags.add(Diagnostic.warning(w)));
+        if (message != null && message.defaultIflowIdRead()) {
+            diags.add(Diagnostic.info("message.exchange.context.name returned '" + MessageSupport.DEFAULT_IFLOW_ID
+                    + "': the script is in no iFlow of the project. A tenant returns the iFlow's technical id."));
+        }
         // Last, so a compile or runtime error stays the first diagnostic.
         Diagnostic java = javaVersion(Runtime.version().feature());
         if (java != null) {
@@ -587,6 +604,9 @@ public final class ScriptRunner {
         result.with("mpl", platform.mplJson());
         result.with("apiCalls", platform.apiCallsJson());
         result.with("console", console);
+        if (message != null && !message.processDirectCalls().isEmpty()) {
+            result.with("processDirectCalls", message.processDirectCalls());
+        }
         result.with("timing", Json.o().with("compileMs", compileMs).with("cached", cached)
                 .with("totalMs", (System.nanoTime() - t0) / 1_000_000.0));
         result.with("engine", engineInfo());
@@ -715,7 +735,48 @@ public final class ScriptRunner {
                 : "groovy.xml." + old.substring(old.lastIndexOf('.') + 1);
     }
 
+    /**
+     * The iFlow's technical id for {@code message.exchange.context.name}: as the run names it, else the
+     * Bundle-SymbolicName (else the folder's name) of the iFlow under iflows/ that holds the script. A script
+     * collection's script runs in
+     * another iFlow, so its own name is not used.
+     */
+    private static String iflowId(Map<String, Object> req, Path baseDir, String path) {
+        String given = Json.str(req, "iflowId", null);
+        if (given != null && !given.isBlank()) {
+            return given;
+        }
+        String[] parts = path.replace('\\', '/').split("/");
+        if (baseDir == null || parts.length < 3 || !"iflows".equals(parts[0])) {
+            return null;
+        }
+        try {
+            Path manifest = project(baseDir, "iflows/" + parts[1] + "/META-INF/MANIFEST.MF");
+            try (var in = java.nio.file.Files.newInputStream(manifest)) {
+                var attributes = new java.util.jar.Manifest(in).getMainAttributes();
+                String id = attributes.getValue("Bundle-SymbolicName");
+                if ("ScriptCollection".equals(attributes.getValue("SAP-BundleType"))) {
+                    return null;
+                }
+                return id == null ? parts[1] : id.split(";")[0].trim();
+            }
+        } catch (java.io.IOException | IllegalArgumentException e) {
+            return parts[1];
+        }
+    }
+
     private static void lint(String source, String apiVersion, List<Diagnostic> diags) {
+        // Reported from a tenant (docs/plan.md F73): the editor warns about a JsonSlurper that reads a String.
+        if (source.contains("JsonSlurper")) {
+            var m = java.util.regex.Pattern
+                    .compile("\\.parseText\\s*\\(|\\.parse\\s*\\([^\n]*getBody\\(\\s*(java\\.lang\\.)?String\\b")
+                    .matcher(source);
+            if (m.find()) {
+                diags.add(new Diagnostic(Diagnostic.Severity.INFO, "JsonSlurper reads the body as a String, and the "
+                        + "tenant's editor warns about that. Read it as a stream: new JsonSlurper().parse("
+                        + "message.getBody(java.io.Reader)).", "lint", null, lineOf(source, m.start()), 1));
+            }
+        }
         // Read without strings and comments (a GString's ${...} code stays): a class name in a string is text, not a use,
         // and an import in a comment imports nothing.
         String code = blankStringsAndComments(source);

@@ -374,17 +374,46 @@ public final class IflowImport {
 
     static Map<String, Object> steps(Path projectRoot, List<ProjectPaths.Entry> models) {
         List<Object> steps = new ArrayList<>();
+        List<Object> warnings = new ArrayList<>();
         Path iflows = projectRoot.resolve("iflows");
         for (ProjectPaths.Entry model : models) {
             try {
                 model.requireReadable();
                 steps.addAll(parse(model.path(), flowRoot(iflows, model.path()), projectRoot));
+                for (String message : nameWarnings(ProjectPaths.checked(projectRoot, model.path()))) {
+                    warnings.add(Json.o().with("iflow", iflowName(iflows, model.path())).with("message", message));
+                }
             } catch (Exception ex) {
                 steps.add(Json.o().with("iflow", ProjectPaths.label(projectRoot, model.path())).with("type", "error")
                         .with("name", "Cannot read iFlow model: " + ex.getMessage()));
             }
         }
-        return Json.o().with("steps", steps).with("models", models.size());
+        return Json.o().with("steps", steps).with("models", models.size()).with("warnings", warnings);
+    }
+
+    /**
+     * Sender and receiver names with a space: the tenant's editor reports them as an error (reported from a tenant,
+     * docs/plan.md F73). A model that cannot be read gives nothing; {@code steps} reports it.
+     */
+    static List<String> nameWarnings(Path model) {
+        List<String> out = new ArrayList<>();
+        try {
+            DocumentBuilderFactory f = DocumentBuilderFactory.newDefaultInstance();
+            f.setNamespaceAware(true);
+            f.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+            NodeList all = f.newDocumentBuilder().parse(model.toFile()).getElementsByTagNameNS("*", "participant");
+            for (int i = 0; i < all.getLength(); i++) {
+                Element p = (Element) all.item(i);
+                String name = p.getAttribute("name");
+                if (p.getAttribute("processRef").isEmpty() && name.chars().anyMatch(Character::isWhitespace)) {
+                    out.add("The sender or receiver '" + name + "' has a space in its name, which the tenant's editor "
+                            + "reports as an error.");
+                }
+            }
+        } catch (Exception unreadable) {
+            return out;
+        }
+        return out;
     }
 
     static String iflowName(Path iflows, Path path) {

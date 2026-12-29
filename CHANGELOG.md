@@ -10,7 +10,7 @@ of its version.
 
 ### Added
 
-- **A skill for coding agents** (`skills/cpi-iflow/SKILL.md`): how to build iFlows with the MCP tools, with every step run
+- **A skill for coding agents** with a shell and file access (`skills/cpi-iflow/SKILL.md`): how to build iFlows with the MCP tools, with every step run
   on the simulator and listed with its evidence, also for an iFlow ZIP the agent writes itself. Copy it into Claude Code, Codex, Hermes or another client that reads
   Agent Skills ([MCP server](docs/mcp.md#skill-for-agents)). The release carries it as `cpi-iflow-skill.zip`, with
   template sources of a script collection and an iFlow that uses it (not verified on a tenant).

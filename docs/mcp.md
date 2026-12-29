@@ -46,6 +46,15 @@ so the file can be committed with the project. On macOS, use the path from the t
 Code asks once before it starts the servers of a project's `.mcp.json`. Instead of the file, one
 command adds the server for you alone: `claude mcp add cpi-workbench -- <executable> mcp`.
 
+**In the Claude desktop app's Code tab**, local sessions load the servers of `.mcp.json` and `~/.claude.json`, and
+also those of [`claude_desktop_config.json`](#claude-desktop), the chat's file
+([Anthropic's documentation](https://code.claude.com/docs/en/desktop#mcp-servers-from-the-claude-desktop-chat-app),
+read 2026-12-29). The CLI does not read that file; `claude mcp add-from-claude-desktop` (macOS, WSL) copies its
+entries. A `--project` or `--workspace` set there for the chat therefore also applies to the Code tab, whatever
+folder the session has open. For coding, prefer `.mcp.json` or `claude mcp add --scope user` without either, so
+the server takes the session's folder. Which entry wins when both files name `cpi-workbench` is not documented;
+`project_info` and `/mcp` show what is running. Not tried in the desktop app.
+
 ### Claude Desktop
 
 *Settings → Developer → Edit Config* (`claude_desktop_config.json`). It works **without a project**:
@@ -185,7 +194,11 @@ the temporary project; with `--workspace`, the folder `open_project` opened.
 From a repository checkout, a debug build works too (`app/src-tauri/target/debug/cpi-workbench mcp`);
 it finds the checkout's engine jars.
 
-## Working from Claude Desktop
+## Working from a chat (Claude Desktop)
+
+A chat is for checking: scripts, mappings and flow steps run, and you enter the results in the tenant's editor.
+To have an agent write whole iFlows as importable ZIPs, use a coding agent with a shell and file access
+([Claude Code](#claude-code), Codex, Hermes): the server does not generate or zip artifacts.
 
 Without a project, describe the iFlow or paste a sample message in the chat: the agent writes each step, runs it with
 the source inline, passes the result to the next step by `runId` and shows you the final sources.
@@ -214,8 +227,9 @@ The prompt **develop_step** (in Claude Desktop under **+**) starts this with a t
 ## Skill for agents
 
 [`skills/cpi-iflow/SKILL.md`](../skills/cpi-iflow/SKILL.md) is an [Agent Skill](https://agentskills.io): a short working
-method for building iFlows (run every step on the simulator, report evidence per step, say what is not tested), so you
-need not repeat it in each request. It does not replace the server; set that up first ([Setup](#setup)). Its `templates/`
+method for coding agents that build iFlows (run every step on the simulator, report evidence per step, say what is
+not tested), so you need not repeat it in each request. It assumes the agent has a shell and file access; in a plain
+chat it delivers sources and editor settings instead of ZIPs. It does not replace the server; set that up first ([Setup](#setup)). Its `templates/`
 folder holds the sources of a script collection and an iFlow that uses it (not verified on a tenant).
 
 Each release from 0.11.0 on carries it as [`cpi-iflow-skill.zip`](https://github.com/jsevenheck/cpi-workbench/releases/latest/download/cpi-iflow-skill.zip).

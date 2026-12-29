@@ -3,7 +3,7 @@ title: "Script hints and ProcessDirect header checks say only what SAP's public 
 author: Claude
 date: 2026-12-24
 branch: claude/pensive-hypatia-b1humy
-cost: { minutes: 102, tokens: 2764654 }
+cost: { minutes: 106, tokens: 2826213 }
 id: l-facef385
 scope: repo
 status: active
@@ -43,6 +43,8 @@ In the code: `MappingVariables.java`, called by `IflowIndex.variables`; evidence
 - The learning of 2026-11-28 ruled out saying whether headers or properties cross a ProcessDirect call because no source had been checked. That one point no longer holds: SAP's public documentation was checked (plan F70) and Where used reports arrives yes, no or unknown, at the user's request. Everything else in that learning still holds, which is why it is not replaced.
 - A 2.x script's ProcessDirect call is answered only with what the run is given (body or error per address); without one it stays unsupported. message.exchange has context.name only, with a fixed fallback name when the script is in no iFlow.
 - No tool that zips artifacts yet: the user asked to describe the archive layout in the agent skill first. Editing project files needs no new tool or lock either; the skill says to use save_file.
+- The user decided (2026-12-29) against a zip tool in the MCP server: a coding agent zips artifacts itself.
+- The skill targets coding agents with a shell and file access. In a plain chat it delivers sources and editor settings, not ZIPs. The MCP tools stay the same for every client.
 
 ## Watch out
 - help.sap.com pages are empty to a fetcher and SAP Community answers 403. The same SAP Help pages are readable as Markdown in the public GitHub repository SAP-docs/btp-integration-suite (docs/ci/index.md is the index).
@@ -76,6 +78,10 @@ In the code: app/src/lib/whereused.ts; IflowIndex in engine/core.
 - The tenant facts behind context.name and invokeProcessDirect are the user's report, not tested by us.
 
 In the code: Message.java (api-v2) getExchange/invoke, ScriptRunner processDirect and iflowId, skills/cpi-iflow/templates (not verified on a tenant), docs/plan.md F73.
+- That a chat failed where a coding agent in an editor succeeded is one anecdote each; the cause was not established, and the coding agent's untested result needed a rebuild after the tenant round.
+- Per Anthropic's docs the desktop app's Code tab also loads the chat's server config, so a fixed project folder there applies to coding sessions too. Not tried.
+
+In the code: skills/cpi-iflow/SKILL.md "What this needs", docs/mcp.md Claude Code and chat sections.
 
 ## Tried and ruled out
 Claiming a market gap ("no tool reads .mmap offline"): a GitHub code search for `UsedFuncLib` shows several projects with a parser of their own.

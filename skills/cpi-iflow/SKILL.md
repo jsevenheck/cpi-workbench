@@ -3,14 +3,22 @@ name: cpi-iflow
 description: >-
   Build, change, review or debug SAP Cloud Integration (CPI, SAP Integration Suite) iFlows and their
   steps: Groovy scripts, XSLT mappings, XSD, XPath, Content Modifier, Router, Splitter, converters.
-  Use whenever a task mentions an iFlow, CPI or Integration Suite, or a script or mapping for one,
-  and check every step on the local simulator with the CPI Workbench MCP tools before calling it done.
+  Written for coding agents with a shell and file access (Claude Code, Codex, Hermes and the like). Use
+  whenever a task mentions an iFlow, CPI or Integration Suite, or a script or mapping for one, and check
+  every step on the local simulator with the CPI Workbench MCP tools before calling it done.
 ---
 
 # Building CPI iFlows with CPI Workbench
 
 The CPI Workbench MCP server runs iFlow steps locally. Its tools may carry a prefix in your client
 (for example `mcp__cpi-workbench__run_xslt`); the names below are without it.
+
+## What this needs
+
+Your own file and shell tools, on the same machine as the server, to write artifacts and zip them. You write
+the iFlow; the workbench checks it. **Without them** (a plain chat), say so at the start: check scripts,
+mappings and steps with the tools, deliver their sources and the editor settings, and do not promise an
+importable ZIP.
 
 ## Hard rules
 
@@ -49,8 +57,9 @@ The CPI Workbench MCP server runs iFlow steps locally. Its tools may carry a pre
    each Router route. Use `runtime: both` when you do not know the tenant's runtime version.
 6. **Deliver** as below. Save files with `save_file` only when the user wants them kept.
 
-Change the project's files with `save_file` (`overwrite: true` to replace one), not with scripts, `sed` or
-shell redirects.
+Change the project's files with `save_file` (`overwrite: true` to replace one), or with your file-edit tool if
+the server's project is not your working folder (`project_info` says `temporary`, for instance), not with
+scripts, `sed` or shell redirects.
 
 ## When you write the iFlow itself (folder or ZIP)
 
@@ -58,8 +67,8 @@ Delivering the iFlow as a ZIP the user can import into the tenant is welcome. **
 first** — manifest, `.iflw`, ZIP, `import_iflow` — with every artifact present and the scripts still minimal.
 Only then refine the scripts. A tested script without an importable artifact is no delivery.
 
-The server has no tool that generates or zips an artifact: write the files with `save_file` and zip them with
-your shell. Do not write the structure or the step and adapter versions from memory. Start from, in this order:
+The server has no tool that generates or zips an artifact: write the files as above and zip them with your
+shell. `import_iflow` takes a ZIP from any path. Do not write the structure or the step and adapter versions from memory. Start from, in this order:
 an export of the user's tenant, a package SAP publishes, or the [`templates/`](templates/README.md) next to this
 file (a script collection and an iFlow that uses it; not verified on a tenant). Say which you used. For a 2.x
 script step, the best template is one the user creates in the tenant's editor and downloads.
@@ -72,8 +81,8 @@ src/main/resources/...
 .project
 ```
 
-Zip the folder's contents (`cd <folder> && zip -r ../<name>.zip .`). Without a shell, ask the user to do that.
-Keep the folder of sources; change it, then rebuild.
+Zip the folder's contents (`cd <folder> && zip -r ../<name>.zip .`; on Windows any tool that keeps these paths
+at the top). Keep the folder of sources; change it, then rebuild.
 
 A script collection is an artifact and a ZIP of its own. `import_iflow` takes it alone (it has no steps);
 import it under its id (`name`, or the ZIP's file name), because an iFlow's script step finds it by that

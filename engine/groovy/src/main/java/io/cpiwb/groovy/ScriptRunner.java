@@ -889,8 +889,10 @@ public final class ScriptRunner {
         }
         // The path is in a string, so only comments are blanked here.
         String withStrings = blankComments(source);
-        int path = withStrings.indexOf("src/main/resources");
-        if (path >= 0) {
+        // Only a path that starts there: a longer file system path names something else.
+        java.util.regex.Matcher resource = RESOURCE_PATH.matcher(withStrings);
+        if (resource.find()) {
+            int path = resource.start(1);
             diags.add(new Diagnostic(Diagnostic.Severity.INFO, "src/main/resources: " + guideline + " ask to name a resource by its "
                     + "path below that folder, /xsd/customer.xsd instead of src/main/resources/xsd/customer.xsd.", "lint", null,
                     lineOf(withStrings, path), 1));
@@ -944,6 +946,9 @@ public final class ScriptRunner {
         return java.util.regex.Pattern.compile("(?m)^\\s*import\\s+[\\w.]+\\.(" + cls + "|" + "\\*)\\s*;?\\s*$").matcher(source).results()
                 .anyMatch(r -> !r.group(1).equals("*") || r.group().contains("." + pkg + ".*"));
     }
+
+    private static final java.util.regex.Pattern RESOURCE_PATH =
+            java.util.regex.Pattern.compile("[\"']/?(src/main/resources)");
 
     private static final java.util.regex.Pattern SWITCH = java.util.regex.Pattern.compile("\\bswitch\\s*\\(");
     private static final java.util.regex.Pattern BRANCH = java.util.regex.Pattern.compile("\\b(default\\s*:|case\\b)");

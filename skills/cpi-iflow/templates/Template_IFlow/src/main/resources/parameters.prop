@@ -1,1 +1,3 @@
+Sender_Path=/template/in
+Sender_Role=ESBMessaging.send
 Target_Address=/template/target

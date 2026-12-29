@@ -580,4 +580,23 @@ class CoreTest {
         assertEquals(ProjectFiles.MAX_LISTED, ((List<?>) r.get("files")).size());
         assertEquals(ProjectFiles.MAX_LISTED + 3, r.get("filesTotal"));
     }
+    @Test
+    void collectionsAndGStringsCanBeCarriedToTheNextRun() {
+        Map<String, Object> state = new java.util.concurrent.ConcurrentHashMap<>();
+        state.put("n", 1);
+        state.put("list", new java.util.ArrayList<>(List.of("a", new java.math.BigDecimal("2.5"), true)));
+        Map<String, Object> before = new java.util.LinkedHashMap<>();
+        before.put("state", state);
+        before.put("b", new StringBuilder("q"));
+        Object rows = Json.parse(Json.write(TypedValue.writeList(before)));
+        Map<String, Object> after = TypedValue.readMap(rows);
+        assertEquals(java.util.concurrent.ConcurrentHashMap.class, after.get("state").getClass());
+        assertEquals(state, after.get("state"));
+        assertEquals("q", after.get("b").toString());
+
+        // A value JSON would change (a Long) makes the collection one that is not carried.
+        before.put("state", new java.util.ArrayList<>(List.of(1L)));
+        assertFalse(Json.write(TypedValue.writeList(before)).contains("\"json\""));
+    }
+
 }

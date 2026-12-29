@@ -45,7 +45,7 @@ A property of type null is left out with a warning: Camel keeps no property with
 fn message_properties(props: &mut Map<String, Value>, headers: bool) {
     props.insert("body".into(), json!({ "type": "string", "description": "The message body. Use body or bodyPath." }));
     props.insert("bodyPath".into(), json!({ "type": "string", "description": "Project-relative file whose content is the message body; a file that is no text (a .zip or .gz for a Decoder) is passed as its bytes." }));
-    props.insert("messageFrom".into(), json!({ "type": "string", "description": "The runId of an earlier run (or runId/part, e.g. a Splitter's run-…/2): its output message (a binary body as bytes) is the input, as the message flows to the next step in an iFlow. body, bodyPath, headers and properties given here replace the body or the rows of the same name." }));
+    props.insert("messageFrom".into(), json!({ "type": "string", "description": "The runId of an earlier run (or runId/part, e.g. a Splitter's run-…/2): its output message (a binary body as bytes) is the input, as the message flows to the next step in an iFlow. body, bodyPath, headers and properties given here replace the body or the rows of the same name. A header or property that holds an object other than text, numbers, dates, bytes and maps or lists of plain values is left out and named in notCarried." }));
     if headers {
         props.insert("headers".into(), values_schema("Message headers"));
         props.insert("properties".into(), values_schema("Exchange properties"));
@@ -386,6 +386,9 @@ pub fn call(server: &Server, name: &str, args: &Args) -> Result<Value, String> {
         args.insert(RESOLVED_INPUT.into(), m);
     }
     let mut result = dispatch(server, name, &args)?;
+    if let Some(n) = args.get(RESOLVED_INPUT).and_then(|m| m.get("notCarried")) {
+        result["notCarried"] = n.clone();
+    }
     // A run that produced a message keeps it under a runId; long bodies come back shortened.
     if runs_step && result["ok"] != false && result["valid"] != false {
         let mut input = runs::Message::from_output(&args[RESOLVED_INPUT])
@@ -604,8 +607,12 @@ pub fn message(server: &Server, args: &Args) -> Result<Value, String> {
         _ => None,
     };
     let (headers, properties) = (value_rows(args, "headers")?, value_rows(args, "properties")?);
+    let mut not_carried = Vec::new();
     let (headers, properties) = match &base {
-        Some(m) => (runs::merge_rows(&m.headers, &headers), runs::merge_rows(&m.properties, &properties)),
+        Some(m) => (
+            runs::merge_rows(&carried(&m.headers, "header", &headers, &mut not_carried), &headers),
+            runs::merge_rows(&carried(&m.properties, "property", &properties, &mut not_carried), &properties),
+        ),
         None => (headers, properties),
     };
     let message = match one_of(args, "body", "bodyPath", true)? {
@@ -620,7 +627,26 @@ pub fn message(server: &Server, args: &Args) -> Result<Value, String> {
             None => runs::Message::text("", headers, properties),
         },
     };
-    Ok(message.to_json())
+    let mut json = message.to_json();
+    if !not_carried.is_empty() {
+        json["notCarried"] = json!(not_carried);
+    }
+    Ok(json)
+}
+
+/// The rows of an earlier run's message that a next run can be given: a text of a type the engines build again, or a
+/// collection they wrote as `json`. The others (another object) are named in `not_carried`, unless the call gives them.
+fn carried(rows: &Value, what: &str, given: &Value, not_carried: &mut Vec<String>) -> Value {
+    Value::Array(rows.as_array().into_iter().flatten().filter(|r| {
+        let ty = r["type"].as_str().unwrap_or("String");
+        let ok = r.get("json").is_some() || VALUE_TYPES.contains(&ty)
+            || matches!(ty, "StringBuilder" | "org.codehaus.groovy.runtime.GStringImpl");
+        let replaced = given.as_array().is_some_and(|g| g.iter().any(|g| g["name"] == r["name"]));
+        if !ok && !replaced {
+            not_carried.push(format!("{what} {} ({ty})", r["name"].as_str().unwrap_or_default()));
+        }
+        ok
+    }).cloned().collect())
 }
 
 /// A project file as a message body: its text, or its bytes when it is no text (an archive for a Decoder).
@@ -705,7 +731,8 @@ fn project_info(server: &Server, args: &Args) -> Result<Value, String> {
     let runtimes: Vec<Value> = RUNTIME_LABELS.iter()
         .map(|(id, label)| json!({ "id": id, "label": label, "installed": server.engines().locate(id).is_some() }))
         .collect();
-    let mut info = json!({ "project": server.project().map(|p| p.to_string_lossy().to_string()), "runtimes": runtimes });
+    let mut info = json!({ "project": server.project().map(|p| p.to_string_lossy().to_string()), "runtimes": runtimes,
+        "version": env!("CARGO_PKG_VERSION") });
     let only = str_arg(args, "iflow");
     if let Some(w) = server.workspace() {
         info["workspace"] = json!(w.to_string_lossy());

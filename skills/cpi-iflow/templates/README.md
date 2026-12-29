@@ -6,7 +6,9 @@ check each zip with `import_iflow`.
 
 * `Template_Scripts/`: a script collection with one Groovy Script 2.x script (`script/v2/SetHeader.groovy`).
 * `Template_IFlow/`: HTTPS sender, a 2.x script step from the collection, Request Reply to a ProcessDirect
-  receiver (address `{{Target_Address}}`), and an Exception Subprocess that ends in an Error End Event.
+  receiver, and an Exception Subprocess that ends in an Error End Event. The sender's path and role and the
+  receiver's address are parameters (`parameters.prop`). The call runs on every message: remove the step if the
+  flow does not need it.
 
 **Not verified on a tenant.** The element types, property names and versions follow public iFlow exports; a
 tenant has not imported or deployed these folders. If the tenant's editor objects, create the same step there,

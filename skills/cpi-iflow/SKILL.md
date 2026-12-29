@@ -20,6 +20,10 @@ the iFlow; the workbench checks it. **Without them** (a plain chat), say so at t
 mappings and steps with the tools, deliver their sources and the editor settings, and do not promise an
 importable ZIP.
 
+This skill goes with CPI Workbench 0.11.0 or later; `project_info` reports the server's `version`. If it reports
+none or an older one, some things named here (`processDirect`, `iflowId`, `notCarried`, warnings) are missing:
+say so and ask the user to update.
+
 ## Hard rules
 
 1. **Nothing is "working" until a tool has run it.** Never predict the output of a script, mapping,
@@ -39,7 +43,9 @@ importable ZIP.
 ## Workflow
 
 1. **Understand.** Get the sender, receiver, protocols, a sample input, the expected output and the error
-   cases. Ask for what is missing and matters; write down what you assume.
+   cases. Ask for what is missing and matters; write down what you assume. Where the iFlow sends data to
+   another system, this includes its limits (message size, field lengths, rate): if nobody can name them, list
+   the values you assumed in the deliverable.
 2. **Look at the project.** `project_info` first. With a workspace, `open_project` (`create: true` for a new
    integration). For an existing iFlow: `import_iflow` for a tenant export, then `iflow_diagram`,
    `iflow_where_used` and `read_file`.
@@ -67,6 +73,9 @@ Delivering the iFlow as a ZIP the user can import into the tenant is welcome. **
 first** — manifest, `.iflw`, ZIP, `import_iflow` — with every artifact present and the scripts still minimal.
 Only then refine the scripts. A tested script without an importable artifact is no delivery.
 
+A skeleton or template holds only what every run needs. A step or call described as optional does not run by
+default: leave it out, or put it behind a Router that a parameter switches on.
+
 The server has no tool that generates or zips an artifact: write the files as above and zip them with your
 shell. `import_iflow` takes a ZIP from any path. Do not write the structure or the step and adapter versions from memory. Start from, in this order:
 an export of the user's tenant, a package SAP publishes, or the [`templates/`](templates/README.md) next to this
@@ -82,7 +91,7 @@ src/main/resources/...
 ```
 
 Zip the folder's contents (`cd <folder> && zip -r ../<name>.zip .`; on Windows any tool that keeps these paths
-at the top). Keep the folder of sources; change it, then rebuild.
+at the top; Windows 10 and later have `tar -a -c -f ..\<name>.zip META-INF src .project`, not tried here). Keep the folder of sources; change it, then rebuild.
 
 A script collection is an artifact and a ZIP of its own. `import_iflow` takes it alone (it has no steps);
 import it under its id (`name`, or the ZIP's file name), because an iFlow's script step finds it by that
@@ -122,6 +131,8 @@ step settings; for a new one ask, or state your choice), and run the script on t
   really called. `iflowId` sets the context name. A call without a given answer is `UnsupportedInSimulator`.
 - Read JSON as a stream (`new JsonSlurper().parse(message.getBody(java.io.Reader))`): the tenant's editor warns
   about a JsonSlurper on a String.
+- Whether a 2.x script file needs a `package script.v2` line on a tenant is not verified: public iFlow sources
+  have it both ways. Follow the tenant's own scripts if you have them; else say it is untested.
 - SAP does not support 2.x scripts in Message Mappings: write mapping functions for 1.x.
 
 ## Design guidelines
@@ -132,8 +143,12 @@ documentation as Markdown in [SAP-docs/btp-integration-suite](https://github.com
 which is easier to fetch. Working rules of this skill
 in their spirit (not SAP's wording):
 
-- No hard-coded hosts, paths, tenant names or credentials, in the artifact either: externalize with
-  `{{parameters}}`; secrets go into the tenant's Security Material and are named by alias.
+- Nothing that differs per tenant or per copy is typed into the artifact: externalize hosts, URLs, sender paths,
+  ProcessDirect addresses, user roles and switches with `{{parameters}}`; secrets go into the tenant's Security
+  Material and are named by alias.
+- Headers you collect to send again (retry, replay, forwarding, logging) are named, not "all but": `Camel*`,
+  `SAP_*`, `Host`, `Content-Length`, `Content-Type` and the like belong to this message, and credentials
+  (`Authorization`, cookies, keys) must not travel. Set what the next request needs anew.
 - Handle errors in an Exception Subprocess; make the failure visible to the sender or in the log. A script
   there must not throw itself: that hides the original error.
 - A synchronous sender waits until the flow ends: ask how long the caller waits if the flow can take long.

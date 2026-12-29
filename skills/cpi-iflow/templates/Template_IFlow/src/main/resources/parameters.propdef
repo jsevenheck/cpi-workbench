@@ -6,4 +6,20 @@
     <constraint/>
     <description/>
     <additionalMetadata/>
+  </parameter><parameter>
+    <key/>
+    <name>Sender_Path</name>
+    <type>xsd:string</type>
+    <isRequired>true</isRequired>
+    <constraint/>
+    <description/>
+    <additionalMetadata/>
+  </parameter><parameter>
+    <key/>
+    <name>Sender_Role</name>
+    <type>xsd:string</type>
+    <isRequired>true</isRequired>
+    <constraint/>
+    <description/>
+    <additionalMetadata/>
   </parameter></parameters>

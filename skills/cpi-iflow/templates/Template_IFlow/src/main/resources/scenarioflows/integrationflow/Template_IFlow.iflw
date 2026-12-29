@@ -40,11 +40,11 @@
                 <ifl:property><key>MessageProtocolVersion</key><value>1.4.1</value></ifl:property>
                 <ifl:property><key>ComponentSWCVId</key><value>1.4.1</value></ifl:property>
                 <ifl:property><key>cmdVariantUri</key><value>ctype::AdapterVariant/cname::sap:HTTPS/tp::HTTPS/mp::None/direction::Sender/version::1.4.1</value></ifl:property>
-                <ifl:property><key>urlPath</key><value>/template/in</value></ifl:property>
+                <ifl:property><key>urlPath</key><value>{{Sender_Path}}</value></ifl:property>
                 <ifl:property><key>maximumBodySize</key><value>40</value></ifl:property>
                 <ifl:property><key>xsrfProtection</key><value>0</value></ifl:property>
                 <ifl:property><key>senderAuthType</key><value>RoleBased</value></ifl:property>
-                <ifl:property><key>userRole</key><value>ESBMessaging.send</value></ifl:property>
+                <ifl:property><key>userRole</key><value>{{Sender_Role}}</value></ifl:property>
                 <ifl:property><key>clientCertificates</key><value></value></ifl:property>
                 <ifl:property><key>TransportProtocol</key><value>HTTPS</value></ifl:property>
                 <ifl:property><key>MessageProtocol</key><value>None</value></ifl:property>

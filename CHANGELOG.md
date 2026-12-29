@@ -18,6 +18,7 @@ of its version.
   ProcessDirect address (`processDirect`) and lists what the script sent; nothing is called.
   `message.exchange.context.name` returns the iFlow's id (`iflowId`, else that of the script's iFlow in the project),
   as reported from a tenant. `reference` `script-api` lists the 2.x extension signatures.
+- **MCP: `project_info` reports the server's `version`.**
 - **Hints for two errors the tenant's editor shows:** a `JsonSlurper` that reads a String (Groovy lint), and a sender
   or receiver name with a space (`warnings` in MCP's `project_info` and `import_iflow`).
 - **Groovy lint: SAP's upgrade readiness guidelines.** On 1.x and 2.x, the hints now also name what SAP's script editor
@@ -40,6 +41,9 @@ of its version.
   MCP's `iflow_where_used`.
 - **Groovy Script 2.x: `message.exchange`** failed with a `MissingPropertyException`. `context.name` now runs; the rest
   says `UnsupportedInSimulator`.
+- **MCP: `messageFrom` failed for a message with a map, a list or a GString** in a header or property (*Unsupported
+  type*). These are now carried on; another object is left out and named in `notCarried`.
+- **Groovy lint:** the hint about `src/main/resources` no longer fires for a longer file system path that contains it.
 - **Groovy lint: quotes and `//` in a slashy string** (`/https?:\/\//`) no longer hide the rest of the line from the hints.
 - **Import of ZIP files with uncompressed entries.** Some tools write entries whose size follows the data; the import
   refused such an export (*only DEFLATED entries can have EXT descriptor*).

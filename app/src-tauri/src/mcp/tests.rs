@@ -727,6 +727,14 @@ fn tools_run_on_the_engines() {
     // Files outside the project are refused by the engine.
     assert!(c.err("evaluate_xpath", json!({ "expression": "/", "bodyPath": "../outside.xml" })).contains("outside the project"));
 
+    // State that a script keeps in a map and a GString reach the next step; another object is left out and named.
+    let kept = c.ok("run_groovy", json!({ "body": "x", "script": "def processData(m) { def k = 'v'; m.setProperty('state', [n: 1]); \
+        m.setProperty('text', \"a ${k}\"); m.setProperty('thread', new Thread()); m }" }));
+    let read = c.ok("run_groovy", json!({ "messageFrom": kept["runId"],
+        "script": "def processData(m) { m.setBody(m.getProperty('state').n + ' ' + m.getProperty('text') + ' ' + m.getProperty('thread')); m }" }));
+    assert_eq!(read["output"]["body"], "1 a v null", "{read}");
+    assert_eq!(read["notCarried"], json!(["property thread (Thread)"]), "{read}");
+
     engines.shutdown();
     let _ = std::fs::remove_dir_all(&dir);
 }

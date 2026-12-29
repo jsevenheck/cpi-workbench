@@ -3,7 +3,7 @@ title: "Script hints and ProcessDirect header checks say only what SAP's public 
 author: Claude
 date: 2026-12-24
 branch: claude/pensive-hypatia-b1humy
-cost: { minutes: 106, tokens: 2826213 }
+cost: { minutes: 107, tokens: 2826213 }
 id: l-facef385
 scope: repo
 status: active
@@ -45,6 +45,8 @@ In the code: `MappingVariables.java`, called by `IflowIndex.variables`; evidence
 - No tool that zips artifacts yet: the user asked to describe the archive layout in the agent skill first. Editing project files needs no new tool or lock either; the skill says to use save_file.
 - The user decided (2026-12-29) against a zip tool in the MCP server: a coding agent zips artifacts itself.
 - The skill targets coding agents with a shell and file access. In a plain chat it delivers sources and editor settings, not ZIPs. The MCP tools stay the same for every client.
+- A test session hit "Unsupported type" from messageFrom. Maps, lists and sets of plain values and GStrings are now carried; another object is left out and reported as notCarried, so one odd property does not stop the chain.
+- The agent instructions state that they go with 0.11.0 or later, because a test session ran new instructions against an older server and reported missing arguments as defects.
 
 ## Watch out
 - help.sap.com pages are empty to a fetcher and SAP Community answers 403. The same SAP Help pages are readable as Markdown in the public GitHub repository SAP-docs/btp-integration-suite (docs/ci/index.md is the index).
@@ -82,6 +84,9 @@ In the code: Message.java (api-v2) getExchange/invoke, ScriptRunner processDirec
 - Per Anthropic's docs the desktop app's Code tab also loads the chat's server config, so a fixed project folder there applies to coding sessions too. Not tried.
 
 In the code: skills/cpi-iflow/SKILL.md "What this needs", docs/mcp.md Claude Code and chat sections.
+- Whether a 2.x script needs a package line is unknown; public sources have both forms.
+
+In the code: TypedValue writeList/readMap, mcp tools.rs carried(), docs/fidelity.md.
 
 ## Tried and ruled out
 Claiming a market gap ("no tool reads .mmap offline"): a GitHub code search for `UsedFuncLib` shows several projects with a parser of their own.
@@ -89,3 +94,5 @@ Counting mapping files without looking at the steps: 16 mappings in the exports 
 - Checking ZIP duplicates while unpacking through java.util.zip.ZipFile: it finds data by entry name, so the first of two equal names gets the other's bytes and fails as a checksum error. The names are checked before anything is read.
 - Response headers on a given ProcessDirect answer: the published Payload interface has getContent() only, so a script could not read them. The run refuses the field instead of ignoring it.
 - A build_zip MCP tool was started and removed for the reason above.
+- Carrying Long or Double inside a collection: JSON gives another class back, so such a collection is not carried.
+- More iFlow templates from public examples (HTTP receiver with OAuth2, ProcessDirect sender): unverified property sets would raise the import risk; wait for tenant exports.

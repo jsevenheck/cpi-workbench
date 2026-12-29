@@ -600,6 +600,7 @@ class ScriptRunnerTest {
         assertEquals(1, starting(hints("// src/main/resources\ndef processData(m) {\n  def p = 'src/main/resources/xsd/a.xsd'\n  m\n}"),
                 "info 3: src/main/resources: ").size());
         assertEquals(List.of(), hints("// src/main/resources\ndef processData(m) { m }"));
+        assertEquals(List.of(), hints("def processData(m) {\n  def f = 'C:/work/app/src/main/resources/a.xsd'\n  m\n}"));
     }
 
     @Test

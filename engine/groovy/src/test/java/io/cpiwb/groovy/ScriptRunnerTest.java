@@ -709,9 +709,17 @@ class ScriptRunnerTest {
                 List.of(Map.of("address", "/echo", "headers", Map.of()))));
         assertTrue(headers.getMessage().contains("processDirect takes address, body and error, not 'headers'"),
                 headers.getMessage());
+        for (Object bad : List.of("/echo", Map.of("body", "no address"))) {
+            Exception e = assertThrows(Exception.class, () -> runSimulatedRaw(script, List.of(bad)));
+            assertTrue(e.getMessage().contains("processDirect is a list of"), e.getMessage());
+        }
         String other = runSimulated(IMPORT + "def Message processData(Message message) {\n"
                 + "  message.exchange.pattern\n  return message\n}", "Order_Sync", List.of());
         assertTrue(other.contains("UnsupportedInSimulator: message.exchange.pattern"), other);
+    }
+
+    private static void runSimulatedRaw(String script, List<Object> answers) throws Exception {
+        run(script, in("", List.of(), List.of()), Map.of("processDirect", answers));
     }
 
     private static String runSimulated(String script, String iflowId, List<Map<String, Object>> answers) throws Exception {

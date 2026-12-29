@@ -161,6 +161,9 @@ public final class ScriptRunner {
             message = newMessage(fn.getParameterTypes()[0], exchange, diags);
             List<Map<String, Object>> answers = new ArrayList<>();
             for (Object o : Json.arr(req, "processDirect")) {
+                if (!(o instanceof Map) || !(((Map<?, ?>) o).get("address") instanceof String)) {
+                    throw new IllegalArgumentException("processDirect is a list of {address, body} or {address, error}.");
+                }
                 @SuppressWarnings("unchecked")
                 Map<String, Object> answer = (Map<String, Object>) o;
                 for (String field : answer.keySet()) {

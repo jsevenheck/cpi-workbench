@@ -94,6 +94,9 @@ another copy and checks panning with a selected diagram element, plus deselectio
 through both *Close details* and a background click. CI does this; locally:
 `jar --create --no-manifest --file /tmp/iflow.zip -C engine/core/src/test/resources/iflow .`
 
+On Linux, start the engines and the tests in a UTF-8 locale (`export LC_ALL=C.UTF-8`): a jar started without one
+cannot open a file with an umlaut in its name, and `smoke.mjs` fails on it (the app and `mcp` set this themselves).
+
 The scripts modify their project: give each a fresh disposable copy. The receiver's XML-body
 warning uses `DOMParser`, so Node unit tests cannot verify it. When changing `share.ts`, also check
 it in Edge (Windows desktop engine) and Firefox: valid XML, a cut-off body, an ordinary

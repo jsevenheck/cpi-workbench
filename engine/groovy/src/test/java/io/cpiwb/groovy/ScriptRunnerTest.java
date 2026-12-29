@@ -557,6 +557,68 @@ class ScriptRunnerTest {
         }
     }
 
+    /** The lint hints of a run as "severity line: message"; the script may fail to compile, the hints come first. */
+    @SuppressWarnings("unchecked")
+    private static List<String> hints(String script) throws Exception {
+        return ((List<Object>) run(script, in("", List.of(), List.of()), null).get("diagnostics")).stream()
+                .map(o -> (Map<String, Object>) Json.parse(Json.write(o))).filter(d -> "lint".equals(d.get("code")))
+                .map(d -> d.get("severity") + " " + d.get("line") + ": " + d.get("message")).toList();
+    }
+
+    private static List<String> starting(List<String> hints, String start) {
+        return hints.stream().filter(h -> h.contains(start)).toList();
+    }
+
+    /** SAP's upgrade readiness guidelines (F71): the class groups and calls they name, once each, on 1.x and 2.x. */
+    @Test
+    void upgradeReadinessNamesUnsupportedClassesAndCalls() throws Exception {
+        List<String> h = hints("import groovy.sql.Sql\nimport org.apache.camel.Exchange\ndef processData(m) {\n"
+                + "  Sql a = null; Exchange e = null\n  def b = groovy.sql.Sql\n  net.sf.saxon.s9api.Processor p\n"
+                + "  if (!m) { System.exit(1) }\n  if (!m) { System . getProperty('x'); System.getenv('y'); System.getProperty('z') }\n"
+                + "  if (!m) { TimeZone.setDefault(null) }\n  m\n}");
+        assertEquals(1, starting(h, "warning 1: groovy.sql: ").size(), h::toString);
+        assertEquals(1, h.stream().filter(x -> x.contains("groovy.sql")).count(), h::toString);
+        assertEquals(1, starting(h, "warning 6: net.sf.saxon: ").size(), h::toString);
+        assertEquals(1, starting(h, "info 2: org.apache.camel: ").size(), h::toString);
+        assertEquals(1, starting(h, "warning 7: System.exit(): ").size(), h::toString);
+        assertEquals(1, starting(h, "System.getProperty(): ").size(), h::toString);
+        assertEquals(1, starting(h, "warning 8: System.getenv(): ").size(), h::toString);
+        assertEquals(1, starting(h, "warning 9: TimeZone.setDefault(): ").size(), h::toString);
+        // Text is no use, nor is a class whose name only ends like one.
+        List<String> none = hints("// org.quartz.Job, System.exit(0)\ndef processData(m) {\n  m.setBody('org.quartz.Job System.exit(0) println')\n"
+                + "  def x = my.org.quartz.Job\n  m\n}");
+        assertEquals(List.of(), none);
+    }
+
+    @Test
+    void consoleOutputAndResourcePathsAreHinted() throws Exception {
+        assertEquals(1, starting(hints("def processData(m) {\n  println 'a'\n  println('b')\n  m\n}"), "info 2: println: ").size());
+        assertEquals(1, starting(hints("def processData(m) {\n  System.out.println('a')\n  m\n}"), "info 2: System.out.println: ").size());
+        // Another object's println, a variable of that name and a function of the script's own are not the console.
+        assertEquals(List.of(), hints("def println(x) { }\ndef processData(m) {\n  def w = new StringWriter()\n"
+                + "  new PrintWriter(w).println('a')\n  def print = 1\n  m.setBody([print: 2].toString())\n  m\n}"));
+        assertEquals(1, starting(hints("// src/main/resources\ndef processData(m) {\n  def p = 'src/main/resources/xsd/a.xsd'\n  m\n}"),
+                "info 3: src/main/resources: ").size());
+        assertEquals(List.of(), hints("// src/main/resources\ndef processData(m) { m }"));
+        assertEquals(List.of(), hints("def processData(m) {\n  def f = 'C:/work/app/src/main/resources/a.xsd'\n  m\n}"));
+    }
+
+    @Test
+    void unusedImportsAreHintedOnce() throws Exception {
+        List<String> h = hints("import java.util.HashMap;\nimport java.util.regex.Pattern\nimport java.util.regex.Pattern\n"
+                + "import java.time.LocalDate as Day\nimport java.util.UUID\n"
+                + "def processData(m) {\n  Pattern p = null // HashMap\n  m.setBody('UUID')\n  m\n}");
+        assertEquals(1, h.size(), h::toString);
+        assertTrue(h.get(0).startsWith("info 1: Unused imports: java.util.HashMap (line 1), java.util.regex.Pattern (line 3, repeated), "
+                + "java.time.LocalDate as Day (line 4), java.util.UUID (line 5). "), h::toString);
+        // Used in an annotation, a GString (with and without braces), a cast, after a slashy string, or as a property of a static getter.
+        assertEquals(List.of(), hints("import groovy.transform.Field; import java.util.regex.Pattern\nimport java.time.LocalDate as Day\n"
+                + "import static java.lang.Math.PI\nimport static java.lang.Integer.MAX_VALUE\nimport static java.util.Locale.getDefault\n"
+                + "import java.util.UUID\n@Field int n = 1\ndef processData(m) {\n  m.setBody(\"$PI ${MAX_VALUE} ${default}\".toString())\n"
+                + "  def u = m.toString() =~ /https?:\\/\\/it's/; Day d = null\n  def q = 'a'.replaceAll(/\\/\\/ \"/, ''); UUID w = null\n"
+                + "  def x = (Pattern) null; def y = 6 / 2 / 1\n  m\n}".replace("${default}", "")));
+    }
+
     /** default before a case: Groovy 3 and later refuse it, so 1.x hints; strings, comments and nested brackets do not count. */
     @Test
     void aDefaultBeforeACaseIsFound() throws Exception {
@@ -612,7 +674,74 @@ class ScriptRunnerTest {
                     + "  return message\n}";
             Map<String, Object> x = run(ext, in("", List.of(), List.of()), null);
             assertTrue(Json.write(x).contains("UnsupportedInSimulator: ProcessDirectService"), () -> Json.write(x));
+
         }
+    }
+
+    @Test
+    void exchangeAndProcessDirectOfAV2Script() throws Exception {
+        if (!V2) {
+            return;
+        }
+        String script = IMPORT + "import com.sap.it.script.v2.api.extensions.ProcessDirectService\n"
+                + "import com.sap.it.script.v2.api.exceptions.ProcessDirectInvocationException\n"
+                + "def Message processData(Message message) {\n"
+                + "  message.setHeader('flow', message.exchange.context.name)\n"
+                + "  try {\n"
+                + "    def answer = message.getExtensionFunctions(ProcessDirectService)\n"
+                + "        .invokeProcessDirect('/echo', new ByteArrayInputStream('ping'.bytes))\n"
+                + "    message.setBody(answer.content.getText('UTF-8'))\n"
+                + "  } catch (ProcessDirectInvocationException e) {\n"
+                + "    message.setHeader('failed', e.message)\n"
+                + "  }\n"
+                + "  return message\n}";
+        String ok = runSimulated(script, "Order_Sync", List.of(Map.of("address", "/echo", "body", "pong")));
+        assertTrue(ok.contains("Order_Sync") && ok.contains("pong") && ok.contains("processDirectCalls")
+                && ok.contains("ping"), ok);
+        String failed = runSimulated(script, "Order_Sync", List.of(Map.of("address", "/echo", "error", "boom")));
+        assertTrue(failed.contains("\"failed\"") && failed.contains("boom"), failed);
+        String unanswered = runSimulated(script, "Order_Sync", List.of());
+        assertTrue(unanswered.contains("UnsupportedInSimulator: ProcessDirectService.invokeProcessDirect(/echo)"), unanswered);
+        String noId = runSimulated(script, null, List.of(Map.of("address", "/echo", "body", "pong")));
+        assertTrue(noId.contains("SimulatedIFlow") && noId.contains("A tenant returns the iFlow's technical id"), noId);
+        assertFalse(ok.contains("A tenant returns the iFlow's technical id"), ok);
+        Exception headers = assertThrows(Exception.class, () -> runSimulated(script, "Order_Sync",
+                List.of(Map.of("address", "/echo", "headers", Map.of()))));
+        assertTrue(headers.getMessage().contains("processDirect takes address, body and error, not 'headers'"),
+                headers.getMessage());
+        for (Object bad : List.of("/echo", Map.of("body", "no address"))) {
+            Exception e = assertThrows(Exception.class, () -> runSimulatedRaw(script, List.of(bad)));
+            assertTrue(e.getMessage().contains("processDirect is a list of"), e.getMessage());
+        }
+        String other = runSimulated(IMPORT + "def Message processData(Message message) {\n"
+                + "  message.exchange.pattern\n  return message\n}", "Order_Sync", List.of());
+        assertTrue(other.contains("UnsupportedInSimulator: message.exchange.pattern"), other);
+    }
+
+    private static void runSimulatedRaw(String script, List<Object> answers) throws Exception {
+        run(script, in("", List.of(), List.of()), Map.of("processDirect", answers));
+    }
+
+    private static String runSimulated(String script, String iflowId, List<Map<String, Object>> answers) throws Exception {
+        Map<String, Object> extra = new java.util.LinkedHashMap<>();
+        if (iflowId != null) {
+            extra.put("iflowId", iflowId);
+        }
+        extra.put("processDirect", answers);
+        return Json.write(run(script, in("", List.of(), List.of()), extra));
+    }
+
+    @Test
+    void jsonSlurperOnAStringIsHinted() throws Exception {
+        String head = IMPORT + "import groovy.json.JsonSlurper\ndef Message processData(Message message) {\n";
+        for (String read : List.of("parseText(message.getBody(String))", "parse(message.getBody(java.lang.String).bytes)")) {
+            Map<String, Object> r = run(head + "  new JsonSlurper()." + read + "\n  return message\n}",
+                    in("{}", List.of(), List.of()), null);
+            assertTrue(Json.write(r).contains("JsonSlurper reads the body as a String"), () -> Json.write(r));
+        }
+        Map<String, Object> stream = run(head + "  new JsonSlurper().parse(message.getBody(java.io.Reader))\n"
+                + "  return message\n}", in("{}", List.of(), List.of()), null);
+        assertFalse(Json.write(stream).contains("JsonSlurper reads the body"), () -> Json.write(stream));
     }
 
     @Test
@@ -753,5 +882,25 @@ class ScriptRunnerTest {
         Exception e = org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> ENGINE.call("groovy.run",
                 Json.o().with("script", Json.o().with("path", "link.groovy")).with("baseDir", project.toString()).with("input", Json.o())));
         assertTrue(e.getMessage().contains("symbolic link"), e.getMessage());
+    }
+
+    /** A script and a platform file may start with a byte order mark; the message body keeps its own. */
+    @Test
+    void aByteOrderMarkIsNotPartOfAScriptOrPlatformFile(@TempDir Path tmp) throws Exception {
+        String s = "\uFEFF" + IMPORT + "import com.sap.it.api.ITApiFactory\nimport com.sap.it.api.mapping.ValueMappingApi\n"
+                + "def Message processData(Message message) {\n"
+                + "  def v = ITApiFactory.getService(ValueMappingApi.class, null).getMappedValue('A', 'I', '1', 'B', 'J')\n"
+                + "  message.setHeader('v', v)\n  message.setHeader('n', message.getBody(String.class).length())\n  return message\n}\n";
+        Files.createDirectories(tmp.resolve("platform"));
+        Files.writeString(tmp.resolve("platform/value-mappings.json"), "\uFEFF[{\"sourceAgency\":\"A\",\"sourceIdentifier\":\"I\","
+                + "\"sourceValue\":\"1\",\"targetAgency\":\"B\",\"targetIdentifier\":\"J\",\"targetValue\":\"one\"}]");
+        Files.writeString(tmp.resolve("s.groovy"), s);
+        for (Map<String, Object> script : List.of(Json.o().with("content", s).with("path", "s.groovy"), Json.o().with("path", "s.groovy"))) {
+            Map<String, Object> r = (Map<String, Object>) ENGINE.call("groovy.run", Json.o().with("script", script)
+                    .with("baseDir", tmp.toString()).with("input", in("\uFEFFx", List.of(), List.of())));
+            assertTrue(Json.bool(r, "ok", false), () -> Json.write(r));
+            assertEquals("one", entry(r, "headers", "v").get("value"));
+            assertEquals("2", String.valueOf(entry(r, "headers", "n").get("value")));
+        }
     }
 }

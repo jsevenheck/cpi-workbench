@@ -6,7 +6,7 @@
   import { iflowLabels } from '../lib/whereused';
   import { shownInTree } from '../lib/paths';
   import { isDesktop, pickFolder, pickNewFolder, pickZip } from '../lib/engine';
-  import { app, open, closeProject, openFile, mayDiscard, freePath, refreshFiles, writeNewFile, ask, xslt, xsd, groovy, SAMPLE_GROOVY_V1, SAMPLE_GROOVY_V2,
+  import { app, open, closeProject, openFile, mayDiscard, freePath, refreshFiles, reloadFiles, writeNewFile, ask, xslt, xsd, groovy, SAMPLE_GROOVY_V1, SAMPLE_GROOVY_V2,
     importIflow, importIntoNewProject, loadExample, openIflowStep, loadIflowSteps, iflowStepFor, selectIflowNode, deleteFile, copyFile, useAsInput, fileView } from '../lib/store.svelte';
 
   /** The iFlows folded in the list, by file. */
@@ -124,7 +124,7 @@
     {#if app.project}
       <div class="root" title={app.project.root}>{app.project.root.split(/[\\/]/).pop()}</div>
       <div class="row">
-        <button class="small" onclick={() => refreshFiles()} title="Reload file list">↻</button>
+        <button class="small" onclick={() => reloadFiles()} title="Reload file list">↻</button>
         <button class="small" onclick={() => newFile('xsl')}>+ Mapping</button>
         <button class="small" onclick={() => newFile('xsd')}>+ Schema</button>
         <button class="small" onclick={() => newFile('groovy')}>+ Script</button>
@@ -149,7 +149,7 @@
   </div>
   {#if app.project && (app.iflowSteps.length || app.iflowModels.length)}
     <div class="steps" aria-label="iFlow steps">
-      <div class="group static">iFlows <button class="icon" title="Rescan" onclick={() => { refreshFiles(); loadIflowSteps(); }}>↻</button></div>
+      <div class="group static">iFlows <button class="icon" title="Rescan" onclick={() => { void reloadFiles(); void loadIflowSteps(); }}>↻</button></div>
       {#if app.iflowModels.length}
         {#each app.iflowModels as m (m.file)}
           <button class="iflow-head" onclick={() => toggleIflow(m.file)} title={m.file} aria-expanded={!foldedIflows.has(m.file)}>
@@ -215,6 +215,7 @@
         {/if}
       {/each}
       {#if files.length === 0}<p class="muted pad">No mapping, schema or XML files.</p>{/if}
+      {#if (app.project.filesTotal ?? 0) > app.project.files.length}<p class="muted pad">The project has {app.project.filesTotal} files and folders; the first {app.project.files.length} are listed.</p>{/if}
     </nav>
   {/if}
 </aside>

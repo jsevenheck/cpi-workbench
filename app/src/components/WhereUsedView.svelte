@@ -85,7 +85,11 @@
         <tr>
           <td class="mono">{@render marked(v.name, q)}<span class="kind">{v.kind}</span>
             {#if v.notSet}<span class="flag" title="No step of this iFlow sets it: it comes from the sender, an adapter, the runtime or a calling iFlow, or a script builds its name">not set here</span>{/if}</td>
-          <td>{@render places(i.iflow, v.sets)}</td>
+          <td>{@render places(i.iflow, v.sets)}
+            {#each v.callers ?? [] as c}<div class="caller">
+              <span class="flag" class:warn={c.arrives === 'no'}>{c.arrives === 'yes' ? 'arrives from' : c.arrives === 'no' ? 'does not arrive from' : 'may not arrive from'}</span>
+              {labels.get(c.iflow) ?? c.iflow}: {@render places(c.iflow, c.sets)}
+              {#if c.arrives !== 'yes'}<div class="muted small">{c.why}</div>{/if}</div>{/each}</td>
           <td>{@render places(i.iflow, v.reads)}</td>
         </tr>
       {/each}
@@ -189,8 +193,11 @@
           setting and the scripts' <code>getHeader</code>, <code>setHeader</code>, <code>getProperty</code>,
           <code>setProperty</code> calls with a literal name set or read each name; <code>$name</code> in the XPath
           of a Content Modifier row, Filter or Router condition reads the header, else the property, so it is listed as a property only when this iFlow sets just a property of that name.
+          A Message Mapping reads the constant names it gives to <code>getHeader</code>, <code>getProperty</code> and its custom functions.
           Scripts are read as text: a name built at
-          run time is missing, a call in a comment counts. <b>Not set here</b>: read, but no step of this iFlow sets it.</p>
+          run time is missing, a call in a comment counts. <b>Not set here</b>: read, but no step of this iFlow sets it.
+          If an imported iFlow that calls it through ProcessDirect does, that one is named, with whether the value arrives:
+          by SAP's documentation, a header does only if this iFlow's <i>Allowed Header(s)</i> name it, a property does not.</p>
         {#each shownIndex.filter((i) => i.variables?.length || i.scriptsUnread?.length || i.error) as i (i.iflow)}
           <h4>{labels.get(i.iflow) ?? i.name ?? i.iflow}</h4>
           {#if i.error}<p class="err">Incomplete: {i.error}</p>{/if}
@@ -297,8 +304,10 @@
   td, th { padding: 2px 6px; vertical-align: top; text-align: left; border-bottom: 1px solid var(--border-soft); }
   td.key { width: 22%; white-space: nowrap; }
   td.mono { word-break: break-all; }
-  .kind, .flag { margin-left: 6px; font-family: inherit; font-size: 10px; padding: 0 4px; border-radius: 3px; border: 1px solid var(--border); color: var(--muted); }
+  .kind, .flag { white-space: nowrap; margin-left: 6px; font-family: inherit; font-size: 10px; padding: 0 4px; border-radius: 3px; border: 1px solid var(--border); color: var(--muted); }
   .desc { font-family: inherit; }
+  .caller { overflow-wrap: anywhere; }
+  .caller .flag { margin-left: 0; }
   .flag.warn { color: var(--warn); border-color: var(--warn); }
   .differs { display: inline; }
   .differs summary { display: inline; cursor: pointer; }

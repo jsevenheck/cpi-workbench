@@ -336,7 +336,9 @@ fn reference_topics_come_from_the_sources() {
         "`String getMappedValue(String sourceAgency, String sourceIdentifier, String sourceValue, String targetAgency, String targetIdentifier)`",
         "`UserCredential getUserCredential(String alias) throws SecureStoreException`",
         "`String getNextValuefromNumberRange(String name, String correlationId) throws NumberRangeConfigException`",
-        "## interface com.sap.it.api.mapping.MappingContext", "## com.sap.it.api.keystore.KeystoreService"] {
+        "## interface com.sap.it.api.mapping.MappingContext", "## com.sap.it.api.keystore.KeystoreService",
+        "`Payload invokeProcessDirect(String address, InputStream content) throws ProcessDirectInvocationException`",
+        "`InputStream getContent()`", "## com.sap.it.script.v2.api.exceptions.ProcessDirectInvocationException"] {
         assert!(api.contains(member), "{member} missing from:
 {api}");
     }
@@ -725,6 +727,14 @@ fn tools_run_on_the_engines() {
     // Files outside the project are refused by the engine.
     assert!(c.err("evaluate_xpath", json!({ "expression": "/", "bodyPath": "../outside.xml" })).contains("outside the project"));
 
+    // State that a script keeps in a map and a GString reach the next step; another object is left out and named.
+    let kept = c.ok("run_groovy", json!({ "body": "x", "script": "def processData(m) { def k = 'v'; m.setProperty('state', [n: 1]); \
+        m.setProperty('text', \"a ${k}\"); m.setProperty('thread', new Thread()); m }" }));
+    let read = c.ok("run_groovy", json!({ "messageFrom": kept["runId"],
+        "script": "def processData(m) { m.setBody(m.getProperty('state').n + ' ' + m.getProperty('text') + ' ' + m.getProperty('thread')); m }" }));
+    assert_eq!(read["output"]["body"], "1 a v null", "{read}");
+    assert_eq!(read["notCarried"], json!(["property thread (Thread)"]), "{read}");
+
     engines.shutdown();
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -811,6 +821,29 @@ fn where_used_searches_the_imported_iflows() {
     assert_eq!(cell["resolved"], "secret-token-alias", "{auth}");
     assert_eq!(auth["parameters"][0]["parameters"][0]["name"], "Token 'Auth'", "{auth}");
     assert!(c.ok("iflow_where_used", json!({ "query": "Token", "kind": "queue" })).get("parameters").is_none());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A name an iFlow reads and does not set, and the ProcessDirect caller that sets it (F70), over the links fixture.
+#[test]
+fn where_used_says_what_a_process_direct_caller_passes_on() {
+    let Some(engines) = engines() else { return };
+    let dir = project("whereused-callers");
+    let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    copy_dir(&repo.join("engine/core/src/test/resources/iflow-links/iflows"), &dir.join("iflows"));
+    let model = dir.join("iflows/Receiver_Flow/src/main/resources/scenarioflows/integrationflow/Receiver_Flow.iflw");
+    let text = std::fs::read_to_string(&model).unwrap();
+    std::fs::write(&model, text.replace("name=\"Receiver flow\">", "name=\"Receiver flow\"><bpmn2:extensionElements><ifl:property>\
+        <key>allowedHeaderList</key><value>OrderId</value></ifl:property></bpmn2:extensionElements>")).unwrap();
+    let server = Server::new(engines.clone(), Some(dir.clone()));
+    let c = Call(&server);
+    let o = c.ok("iflow_where_used", json!({ "iflow": "Receiver_Flow" }));
+    let i = &o["variables"][0];
+    assert_eq!(i["allowedHeaders"], "OrderId", "{o}");
+    let caller = |name: &str| i["variables"].as_array().unwrap().iter().find(|v| v["name"] == name).unwrap()["callers"][0].clone();
+    assert_eq!((caller("OrderId")["iflow"].as_str(), caller("OrderId")["arrives"].as_str()), (Some("Sender_Flow"), Some("yes")), "{o}");
+    assert_eq!(caller("Enriched")["arrives"], "no", "{o}");
+    assert!(caller("Enriched")["why"].as_str().unwrap().contains("does not cross"), "{o}");
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -1297,4 +1330,18 @@ fn assumed_defaults_match_the_tab() {
         ["canonicalization", "targetHeader"]);
     assert!(flow::defaulted("encoder", &json!({ "scheme": "gzipCompress" })).is_empty());
     assert!(flow::defaulted("router", &json!({})).is_empty());
+}
+
+/// skills/cpi-iflow/SKILL.md tells agents which tools to call: it must name every tool the server has, and its
+/// description must stay within the 1024 characters skill clients accept.
+#[test]
+fn the_skill_names_every_tool() {
+    let skill = include_str!("../../../../skills/cpi-iflow/SKILL.md").replace("\r\n", "\n");
+    for t in super::tools::definitions() {
+        let name = t["name"].as_str().unwrap();
+        assert!(skill.contains(&format!("`{name}`")), "the skill does not name {name}");
+    }
+    let front = skill.strip_prefix("---\nname: cpi-iflow\ndescription: >-\n").expect("front matter");
+    let description: Vec<&str> = front.split("\n---\n").next().unwrap().lines().map(str::trim).collect();
+    assert!(description.join(" ").len() <= 1024);
 }

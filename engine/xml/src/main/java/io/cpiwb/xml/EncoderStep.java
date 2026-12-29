@@ -230,10 +230,10 @@ public final class EncoderStep {
         StringBuilder sb = new StringBuilder();
         int n = Math.min(bytes.length, max);
         for (int row = 0; row < n; row += 16) {
-            sb.append(String.format("%08x ", row));
+            sb.append(String.format(java.util.Locale.ROOT, "%08x ", row));
             StringBuilder ascii = new StringBuilder();
             for (int i = row; i < row + 16; i++) {
-                sb.append(i < n ? String.format(" %02x", bytes[i]) : "   ");
+                sb.append(i < n ? String.format(java.util.Locale.ROOT, " %02x", bytes[i]) : "   ");
                 if (i < n) {
                     ascii.append(bytes[i] >= 0x20 && bytes[i] < 0x7f ? (char) bytes[i] : '.');
                 }

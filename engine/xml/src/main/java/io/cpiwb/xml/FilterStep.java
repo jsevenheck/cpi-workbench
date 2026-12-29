@@ -55,7 +55,7 @@ public final class FilterStep {
     public synchronized Map<String, Object> run(Map<String, Object> req) {
         long t0 = System.nanoTime();
         String expr = Json.str(req, "expression", "").trim();
-        String type = Json.str(req, "valueType", "nodelist").toLowerCase();
+        String type = Json.str(req, "valueType", "nodelist").toLowerCase(java.util.Locale.ROOT);
         String base = Json.str(req, "baseDir", null);
         ProjectResolver resolver = new ProjectResolver(base == null || base.isBlank() ? null : Path.of(base), null);
         SimExchange input = SimExchange.fromJson(Json.obj(req, "input"));

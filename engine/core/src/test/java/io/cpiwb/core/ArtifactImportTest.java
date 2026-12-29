@@ -390,4 +390,48 @@ class ArtifactImportTest {
                 () -> ArtifactImport.importZip(Files.writeString(tmp.resolve("n.zip"), "no zip"), project, null, false))
                 .getMessage().contains("Not a zip"));
     }
+
+    @Test
+    void aTableThatStartsWithAByteOrderMarkIsRead(@TempDir Path tmp) throws Exception {
+        Path project = Files.createDirectories(tmp.resolve("project/platform")).getParent();
+        Files.writeString(project.resolve(ValueMappingImport.FILE), "\uFEFF[]");
+        ArtifactImport.importZip(Files.write(tmp.resolve("VM.zip"), valueMappingZip(VM)), project, null, false);
+        assertEquals("LEAD", lookup((List<Object>) Json.parse(Files.readString(project.resolve(ValueMappingImport.FILE))), "Red", "R1", "Blue"));
+    }
+    /** The skill's templates, zipped as its README says, import; the script collection also by itself. */
+    @Test
+    void theSkillsTemplatesImportAsTwoArtifacts(@TempDir Path tmp) throws Exception {
+        Path templates = Path.of("..", "..", "skills", "cpi-iflow", "templates");
+        Path project = Files.createDirectory(tmp.resolve("project"));
+        for (String artifact : new String[] { "Template_Scripts", "Template_IFlow" }) {
+            Path folder = templates.resolve(artifact);
+            Path zip = tmp.resolve(artifact + ".zip");
+            try (ZipOutputStream z = new ZipOutputStream(Files.newOutputStream(zip));
+                    var files = Files.walk(folder)) {
+                for (Path file : files.filter(Files::isRegularFile).sorted().toList()) {
+                    z.putNextEntry(new ZipEntry(folder.relativize(file).toString().replace('\\', '/')));
+                    Files.copy(file, z);
+                }
+            }
+            ArtifactImport.importZip(zip, project, null, false);
+        }
+        assertTrue(Files.isRegularFile(project.resolve("iflows/Template_Scripts/src/main/resources/script/v2/SetHeader.groovy")));
+        Map<String, Object> listed = IflowImport.steps(project);
+        String steps = Json.write(listed);
+        assertEquals("[]", Json.write(listed.get("warnings")));
+        assertTrue(steps.contains("iflows/Template_Scripts/src/main/resources/script/v2/SetHeader.groovy")
+                && steps.contains("groovy-2.x"), steps);
+        assertFalse(steps.contains("Cannot read"), steps);
+    }
+
+    @Test
+    void aSenderOrReceiverNameWithASpaceIsAWarning(@TempDir Path tmp) throws Exception {
+        Path model = tmp.resolve("iflows/a/src/main/resources/scenarioflows/integrationflow/a.iflw");
+        Files.createDirectories(model.getParent());
+        Files.writeString(model, "<definitions xmlns:bpmn2=\"urn:b\"><bpmn2:participant name=\"My Receiver\"/>"
+                + "<bpmn2:participant name=\"Integration Process\" processRef=\"Process_1\"/></definitions>");
+        String listed = Json.write(IflowImport.steps(tmp));
+        assertTrue(listed.contains("'My Receiver' has a space") && !listed.contains("'Integration Process' has"), listed);
+    }
+
 }

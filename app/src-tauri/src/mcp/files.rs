@@ -181,7 +181,8 @@ fn iflow_folder(zip: &Path, name: Option<&str>) -> String {
         Some(n) => n.to_string(),
         None => {
             let f = zip.file_name().map(|f| f.to_string_lossy().to_string()).unwrap_or_default();
-            f.strip_suffix(".zip").map(str::to_string).unwrap_or(f)
+            let stem = f.len().saturating_sub(4);
+            if f.get(stem..).is_some_and(|e| e.eq_ignore_ascii_case(".zip")) { f[..stem].to_string() } else { f }
         }
     };
     let mut out = String::new();
@@ -227,7 +228,9 @@ pub fn import_iflow(server: &Server, args: &Args) -> Result<Value, String> {
         .filter(|s| s["iflow"].as_str().is_some_and(|i| folders.iter().any(|f| f == i))).cloned().collect();
     super::tools::mark_functions(server, &mut steps);
     Ok(json!({ "kind": r["kind"], "imported": r["imported"], "files": r["files"], "steps": steps,
-        "valueMappings": r["valueMappings"], "skipped": r["skipped"], "kept": r["kept"] }))
+        "valueMappings": r["valueMappings"], "skipped": r["skipped"], "kept": r["kept"],
+        "warnings": r["warnings"].as_array().into_iter().flatten()
+            .filter(|w| folders.iter().any(|f| w["iflow"] == f.as_str())).cloned().collect::<Vec<Value>>() }))
 }
 
 /// The folders directly inside the workspace, by name; hidden ones (`.git`) left out.
@@ -299,5 +302,7 @@ mod tests {
         assert_eq!(iflow_folder(Path::new("/d/Order Replication.zip"), None), "Order_Replication");
         assert_eq!(iflow_folder(Path::new("/d/x.zip"), Some("A b//c")), "A_b_c");
         assert_eq!(iflow_folder(Path::new("/d/Flow.v2.zip"), None), "Flow.v2");
+        assert_eq!(iflow_folder(Path::new("/d/Flow.ZIP"), None), "Flow");
+        assert_eq!(iflow_folder(Path::new("/d/é"), None), "_");
     }
 }

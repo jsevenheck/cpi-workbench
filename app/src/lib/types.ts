@@ -3,6 +3,8 @@ export interface Row {
   value: string;
   type: string;
   disabled?: boolean;
+  /** A map or list an engine wrote with its result; the engines build it from this, not from `value`. */
+  json?: unknown;
 }
 
 export interface Diagnostic {

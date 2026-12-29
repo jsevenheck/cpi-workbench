@@ -94,6 +94,9 @@ another copy and checks panning with a selected diagram element, plus deselectio
 through both *Close details* and a background click. CI does this; locally:
 `jar --create --no-manifest --file /tmp/iflow.zip -C engine/core/src/test/resources/iflow .`
 
+On Linux, start the engines and the tests in a UTF-8 locale (`export LC_ALL=C.UTF-8`): a jar started without one
+cannot open a file with an umlaut in its name, and `smoke.mjs` fails on it (the app and `mcp` set this themselves).
+
 The scripts modify their project: give each a fresh disposable copy. The receiver's XML-body
 warning uses `DOMParser`, so Node unit tests cannot verify it. When changing `share.ts`, also check
 it in Edge (Windows desktop engine) and Firefox: valid XML, a cut-off body, an ordinary
@@ -138,7 +141,7 @@ without hardened runtime, so the bundled JRE loads its libraries); it is not not
 Before tagging, check an installer by hand: [Manual test](manual-test.md).
 
 A tag `v<version>` builds, tests and publishes a GitHub release with the installers, the engine
-jars and `SHA256SUMS.txt` (job `release` in `build.yml`). It runs only when every other job passes.
+jars, the agent skill (`cpi-iflow-skill.zip`, zipped from `skills/`) and `SHA256SUMS.txt` (job `release` in `build.yml`). It runs only when every other job passes.
 
 1. In [`CHANGELOG.md`](../CHANGELOG.md), rename *Unreleased* to `## [<version>] - <date>`, add a new
    empty *Unreleased* section and update the links at the bottom. The release notes are this section.

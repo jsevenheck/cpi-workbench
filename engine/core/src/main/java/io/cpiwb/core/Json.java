@@ -302,7 +302,7 @@ public final class Json {
                 case '\f': sb.append("\\f"); break;
                 default:
                     if (c < 0x20 || c == ' ' || c == ' ') {
-                        sb.append(String.format("\\u%04x", (int) c));
+                        sb.append(String.format(java.util.Locale.ROOT, "\\u%04x", (int) c));
                     } else {
                         sb.append(c);
                     }

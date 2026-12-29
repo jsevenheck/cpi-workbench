@@ -469,7 +469,7 @@ public final class Platform {
         }
         numberNext.put(name, next + 1);
         long width = Json.num(d, "fieldLength", 0);
-        String value = width > 0 ? String.format("%0" + width + "d", next) : Long.toString(next);
+        String value = width > 0 ? String.format(java.util.Locale.ROOT, "%0" + width + "d", next) : Long.toString(next);
         if (correlationId != null) {
             numberByCorrelation.put(name + "\0" + correlationId, value);
         }

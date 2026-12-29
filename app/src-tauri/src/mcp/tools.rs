@@ -45,7 +45,7 @@ A property of type null is left out with a warning: Camel keeps no property with
 fn message_properties(props: &mut Map<String, Value>, headers: bool) {
     props.insert("body".into(), json!({ "type": "string", "description": "The message body. Use body or bodyPath." }));
     props.insert("bodyPath".into(), json!({ "type": "string", "description": "Project-relative file whose content is the message body; a file that is no text (a .zip or .gz for a Decoder) is passed as its bytes." }));
-    props.insert("messageFrom".into(), json!({ "type": "string", "description": "The runId of an earlier run (or runId/part, e.g. a Splitter's run-…/2): its output message (a binary body as bytes) is the input, as the message flows to the next step in an iFlow. body, bodyPath, headers and properties given here replace the body or the rows of the same name." }));
+    props.insert("messageFrom".into(), json!({ "type": "string", "description": "The runId of an earlier run (or runId/part, e.g. a Splitter's run-…/2): its output message (a binary body as bytes) is the input, as the message flows to the next step in an iFlow. body, bodyPath, headers and properties given here replace the body or the rows of the same name. A header or property that holds an object other than text, numbers, dates, bytes and maps or lists of plain values is left out and named in notCarried." }));
     if headers {
         props.insert("headers".into(), values_schema("Message headers"));
         props.insert("properties".into(), values_schema("Exchange properties"));
@@ -130,6 +130,13 @@ e.g. [[\"A\", \"B\"], [\"C\"]], whose entries are strings, {\"suppress\": true} 
 holds the returned value or the output queue in the same form." })),
     ]);
     message_properties(&mut groovy, true);
+    groovy.insert("iflowId".into(), json!({ "type": "string", "description": "Script 2.x: the iFlow's technical id, which \
+message.exchange.context.name returns. Default: the Bundle-SymbolicName of the iFlow under iflows/ that holds scriptPath, \
+else SimulatedIFlow." }));
+    groovy.insert("processDirect".into(), json!({ "type": "array", "items": { "type": "object" }, "description": "Script 2.x: \
+the answers of ProcessDirectService calls, nothing is called: [{\"address\": \"/x\", \"body\": \"...\"}] or \
+{\"address\": \"/x\", \"error\": \"message\"} to raise ProcessDirectInvocationException. The result's processDirectCalls \
+lists what the script sent. A call to an address without an answer is UnsupportedInSimulator." }));
     groovy.insert("bodyType".into(), json!({ "type": "string", "enum": ["String", "byte[]", "InputStream"],
         "description": "The Java type of the incoming body, what message.getBody() without a class returns: String, \
 byte[] or InputStream. InputStream gives Camel's InputStreamCache, the type a tenant's HTTPS sender handed on (reference \
@@ -318,9 +325,12 @@ CPI, per step type, and what is not." })),
              kind: an overview of the addresses, credentials, queues, key aliases and files they use, with the number of \
              places and what {{parameters}} resolve to, each iFlow's externalized parameters, its headers and properties \
              (variables: where Content Modifier rows, ${header.x} / ${property.x} references, $name in the XPath of a Content Modifier row, Filter or Router (the header, else the property) and its scripts' literal \
-             getHeader / setHeader / getProperty / setProperty calls set or read each name; notSet: read, but no step of \
-             the iFlow sets it, so it comes from outside it; scripts are read as text, so names built at run time are \
-             missing) and the links between iFlows (links: each ProcessDirect address and JMS queue, parameters resolved, \
+             getHeader / setHeader / getProperty / setProperty calls set or read each name, and the constant names its Message \
+             Mappings give to getHeader, getProperty and custom functions; notSet: read, but no step of \
+             the iFlow sets it, so it comes from outside it; callers: the imported iFlows that call it through ProcessDirect \
+             and set that name, with arrives (yes, no, unknown) and why: a header crosses only if the called iFlow's \
+             Allowed Header(s), allowedHeaders, name it, a property does not; scripts are read as text, so names built at run time are \
+             missing; scriptsUnread: scripts and mappings not read, or not in full, and why) and the links between iFlows (links: each ProcessDirect address and JMS queue, parameters resolved, \
              with the iFlows whose receiver sends there, from, and whose sender listens, to; an empty side has no \
              imported iFlow; unresolved: a parameter without a value, so a shared name proves no connection). With query and/or kind: which adapters, steps and routes use a value (iFlow, element, \
              property key), a {{parameter}} resolved from parameters.prop, a Content Modifier table as its matching \
@@ -376,6 +386,9 @@ pub fn call(server: &Server, name: &str, args: &Args) -> Result<Value, String> {
         args.insert(RESOLVED_INPUT.into(), m);
     }
     let mut result = dispatch(server, name, &args)?;
+    if let Some(n) = args.get(RESOLVED_INPUT).and_then(|m| m.get("notCarried")) {
+        result["notCarried"] = n.clone();
+    }
     // A run that produced a message keeps it under a runId; long bodies come back shortened.
     if runs_step && result["ok"] != false && result["valid"] != false {
         let mut input = runs::Message::from_output(&args[RESOLVED_INPUT])
@@ -594,8 +607,12 @@ pub fn message(server: &Server, args: &Args) -> Result<Value, String> {
         _ => None,
     };
     let (headers, properties) = (value_rows(args, "headers")?, value_rows(args, "properties")?);
+    let mut not_carried = Vec::new();
     let (headers, properties) = match &base {
-        Some(m) => (runs::merge_rows(&m.headers, &headers), runs::merge_rows(&m.properties, &properties)),
+        Some(m) => (
+            runs::merge_rows(&carried(&m.headers, "header", &headers, &mut not_carried), &headers),
+            runs::merge_rows(&carried(&m.properties, "property", &properties, &mut not_carried), &properties),
+        ),
         None => (headers, properties),
     };
     let message = match one_of(args, "body", "bodyPath", true)? {
@@ -610,7 +627,26 @@ pub fn message(server: &Server, args: &Args) -> Result<Value, String> {
             None => runs::Message::text("", headers, properties),
         },
     };
-    Ok(message.to_json())
+    let mut json = message.to_json();
+    if !not_carried.is_empty() {
+        json["notCarried"] = json!(not_carried);
+    }
+    Ok(json)
+}
+
+/// The rows of an earlier run's message that a next run can be given: a text of a type the engines build again, or a
+/// collection they wrote as `json`. The others (another object) are named in `not_carried`, unless the call gives them.
+fn carried(rows: &Value, what: &str, given: &Value, not_carried: &mut Vec<String>) -> Value {
+    Value::Array(rows.as_array().into_iter().flatten().filter(|r| {
+        let ty = r["type"].as_str().unwrap_or("String");
+        let ok = r.get("json").is_some() || VALUE_TYPES.contains(&ty)
+            || matches!(ty, "StringBuilder" | "org.codehaus.groovy.runtime.GStringImpl");
+        let replaced = given.as_array().is_some_and(|g| g.iter().any(|g| g["name"] == r["name"]));
+        if !ok && !replaced {
+            not_carried.push(format!("{what} {} ({ty})", r["name"].as_str().unwrap_or_default()));
+        }
+        ok
+    }).cloned().collect())
 }
 
 /// A project file as a message body: its text, or its bytes when it is no text (an archive for a Decoder).
@@ -695,7 +731,8 @@ fn project_info(server: &Server, args: &Args) -> Result<Value, String> {
     let runtimes: Vec<Value> = RUNTIME_LABELS.iter()
         .map(|(id, label)| json!({ "id": id, "label": label, "installed": server.engines().locate(id).is_some() }))
         .collect();
-    let mut info = json!({ "project": server.project().map(|p| p.to_string_lossy().to_string()), "runtimes": runtimes });
+    let mut info = json!({ "project": server.project().map(|p| p.to_string_lossy().to_string()), "runtimes": runtimes,
+        "version": env!("CARGO_PKG_VERSION") });
     let only = str_arg(args, "iflow");
     if let Some(w) = server.workspace() {
         info["workspace"] = json!(w.to_string_lossy());
@@ -709,7 +746,13 @@ fn project_info(server: &Server, args: &Args) -> Result<Value, String> {
     const MAX_FILES: usize = 1000;
     let mut files: Vec<Value> = listing["files"].as_array().into_iter().flatten()
         .filter(|f| f["dir"] != true).map(|f| f["path"].clone()).collect();
-    let mut steps: Vec<Value> = engine_call(server, rt, "iflow.steps", json!({}))?["steps"].as_array().cloned().unwrap_or_default();
+    let listed_steps = engine_call(server, rt, "iflow.steps", json!({}))?;
+    let mut steps: Vec<Value> = listed_steps["steps"].as_array().cloned().unwrap_or_default();
+    let warnings: Vec<Value> = listed_steps["warnings"].as_array().into_iter().flatten()
+        .filter(|w| only.is_none_or(|i| w["iflow"] == i)).cloned().collect();
+    if !warnings.is_empty() {
+        info["warnings"] = Value::Array(warnings);
+    }
     // Every folder with an iFlow model, also one without runnable steps (only adapter calls).
     let mut iflows: Vec<String> = Vec::new();
     let models = files.iter().filter_map(|f| f.as_str()?.strip_prefix("iflows/")?.split_once("/src/main/resources/scenarioflows/integrationflow/"));
@@ -749,6 +792,11 @@ fn project_info(server: &Server, args: &Args) -> Result<Value, String> {
     if files.len() > MAX_FILES {
         info["filesTruncated"] = json!(files.len());
     }
+    // The engine lists so many files and folders at most; the ones beyond are not in the count above either.
+    if let Some(total) = listing["filesTotal"].as_u64().filter(|t| *t > listing["files"].as_array().map_or(0, |f| f.len() as u64)) {
+        info["filesNote"] = json!(format!("The project has {total} files and folders; only the first {} were read for this \
+            list. A file that is not listed can still be named by its path.", listing["files"].as_array().map_or(0, Vec::len)));
+    }
     info["files"] = Value::Array(files.into_iter().take(MAX_FILES).collect());
     if info.get("summary").is_none() {
         info["iflowSteps"] = Value::Array(steps);
@@ -787,10 +835,11 @@ fn where_used(server: &Server, args: &Args) -> Result<Value, String> {
         .into_iter().filter(|i| iflow.is_none_or(|f| i["iflow"] == f)).collect();
     let parameters = |index: &[Value]| -> Vec<Value> { index.iter()
         .map(|i| json!({ "iflow": i["iflow"], "name": i["name"], "error": i["error"], "parameters": i["parameters"] })).collect() };
-    // Headers and properties per iFlow, as the tab lists them; a script the reader could not open is named.
+    // Headers and properties per iFlow, as the tab lists them; a script or mapping the reader could not read is named.
     let variables = |index: &[Value]| -> Vec<Value> { index.iter().filter(|i| !i["variables"].as_array().is_none_or(Vec::is_empty)
         || !i["scriptsUnread"].as_array().is_none_or(Vec::is_empty))
-        .map(|i| json!({ "iflow": i["iflow"], "name": i["name"], "variables": i["variables"], "scriptsUnread": i["scriptsUnread"] })).collect() };
+        .map(|i| json!({ "iflow": i["iflow"], "name": i["name"], "allowedHeaders": i["allowedHeaders"], "variables": i["variables"],
+            "scriptsUnread": i["scriptsUnread"] })).collect() };
     // Each differing name's values once (not per parameter), for the names the shown parameters have.
     let parameter_values = |index: &[Value]| -> Vec<Value> {
         let names: std::collections::HashSet<&str> = index.iter().flat_map(|i| whereused::list(&i["parameters"]))
@@ -845,9 +894,9 @@ fn where_used(server: &Server, args: &Args) -> Result<Value, String> {
     // Headers and properties by name, also those only scripts use (as the tab does).
     if kind.is_none() {
         r["variables"] = json!(variables(&whereused::matching_variables(&index, query)));
-        // A name found in no script says nothing about scripts that could not be read: name them, as the tab does.
+        // A name found in no script says nothing about scripts and mappings that could not be read: name them, as the tab does.
         let unread: Vec<Value> = index.iter().flat_map(|i| i["scriptsUnread"].as_array().cloned().unwrap_or_default().into_iter()
-            .map(|u| json!(format!("{}: script {} not read: {}", i["iflow"].as_str().unwrap_or_default(), u["file"].as_str().unwrap_or_default(), u["error"].as_str().unwrap_or_default())))).collect();
+            .map(|u| json!(format!("{}: {} not read: {}", i["iflow"].as_str().unwrap_or_default(), u["file"].as_str().unwrap_or_default(), u["error"].as_str().unwrap_or_default())))).collect();
         if !unread.is_empty() {
             let mut w = r["warnings"].as_array().cloned().unwrap_or_default();
             w.extend(unread);
@@ -905,6 +954,8 @@ fn run_groovy(server: &Server, args: &Args) -> Result<Value, String> {
         "input": message(server, args)?,
         "options": { "bodyType": body_type },
         "args": args.get("args").cloned().unwrap_or(json!([])),
+        "iflowId": str_arg(args, "iflowId").map(str::to_string),
+        "processDirect": args.get("processDirect").cloned().unwrap_or(json!([])),
     });
     let mut r = on_runtimes(server, &pick(args, "runtime", GROOVY_RUNTIMES, detected), "groovy.run", params)?;
     // The engine's `functions` lists only Message Mapping functions; by that name an agent took it for all of them.

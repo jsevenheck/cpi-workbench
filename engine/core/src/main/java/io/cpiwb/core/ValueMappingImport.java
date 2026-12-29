@@ -156,7 +156,7 @@ public final class ValueMappingImport {
         }
         List<Object> existing = new ArrayList<>();
         if (Files.isRegularFile(file)) {
-            Object parsed = Json.parse(TextFiles.read(file));
+            Object parsed = Json.parse(TextFiles.readSource(file));
             if (!(parsed instanceof List)) {
                 throw new IllegalArgumentException(FILE + " is not a JSON array; fix or remove it before the import.");
             }

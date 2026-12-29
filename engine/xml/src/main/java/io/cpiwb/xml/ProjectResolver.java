@@ -111,7 +111,7 @@ public final class ProjectResolver implements URIResolver, LSResourceResolver, E
         String normalized = normalize(systemId);
         String mem = resources.get(normalized);
         if (mem != null) {
-            return mem;
+            return io.cpiwb.core.TextFiles.withoutBom(mem);
         }
         URI uri = URI.create(normalized);
         if ("file".equals(uri.getScheme()) && baseDir != null) {
@@ -125,17 +125,17 @@ public final class ProjectResolver implements URIResolver, LSResourceResolver, E
             }
             try {
                 filesRead.put(p, Files.getLastModifiedTime(p).toMillis());
-                return charset == null ? io.cpiwb.core.TextFiles.read(p) : Files.readString(p, charset);
+                return charset == null ? io.cpiwb.core.TextFiles.readSource(p)
+                        : io.cpiwb.core.TextFiles.withoutBom(Files.readString(p, charset));
             } catch (java.io.IOException | IllegalArgumentException e) {
                 throw new TransformerException("Cannot read " + p + ": " + e.getMessage());
             }
         }
-        if ("file".equals(uri.getScheme())) {
-            throw new AccessRefused("No project folder: cannot load " + normalized
-                    + ". Open a project or add the file as a resource.");
-        }
-        if (normalized.startsWith(MEMORY_BASE)) {
-            throw new TransformerException("Resource not found: " + normalized.substring(MEMORY_BASE.length()));
+        // A relative reference without a project ("cpiwb:/x.xsl": URI resolution writes no empty authority).
+        boolean memory = "cpiwb".equals(uri.getScheme());
+        if (memory || "file".equals(uri.getScheme())) {
+            throw new AccessRefused("No project folder: cannot load " + (memory ? uri.getPath().replaceFirst("^/+", "") : normalized)
+                    + ". Open a project that holds the file.");
         }
         throw new AccessRefused("Access to '" + normalized + "' is blocked (the simulator works offline)");
     }

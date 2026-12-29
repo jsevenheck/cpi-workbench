@@ -93,13 +93,13 @@ public final class XsltStep {
      * counter, like Camel's) is copied, its values are the simulator's own.
      */
     public static final class ExchangeHandle {
-        private static final String HOST = String.format("%015X",
+        private static final String HOST = String.format(java.util.Locale.ROOT, "%015X",
                 java.util.concurrent.ThreadLocalRandom.current().nextLong() & 0xFFFFFFFFFFFFFFFL);
         private static final java.util.concurrent.atomic.AtomicLong COUNTER = new java.util.concurrent.atomic.AtomicLong();
 
         final SimExchange exchange;
         final List<Object> calls = new ArrayList<>();
-        private final String id = HOST + "-" + String.format("%016d", COUNTER.incrementAndGet());
+        private final String id = HOST + "-" + String.format(java.util.Locale.ROOT, "%016d", COUNTER.incrementAndGet());
 
         ExchangeHandle(SimExchange exchange) {
             this.exchange = exchange;
@@ -176,7 +176,7 @@ public final class XsltStep {
         resolver.begin();
         String path = Json.str(xslt, "path", "mapping.xsl");
         String systemId = resolver.systemIdFor(path);
-        String content = xslt.get("content") != null ? Json.str(xslt, "content", "") : null;
+        String content = xslt.get("content") != null ? io.cpiwb.core.TextFiles.withoutBom(Json.str(xslt, "content", "")) : null;
         Map<String, Object> options = Json.obj(req, "options");
         String precedence = Json.str(options, "paramPrecedence", "header");
         String missing = Json.str(options, "missingParameter", "default");

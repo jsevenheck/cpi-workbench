@@ -6,10 +6,18 @@ import java.time.OffsetDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.Collection;
 import java.util.Date;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Supplier;
 
 /**
  * Converts between the typed header/property notation used in test cases and the UI
@@ -38,6 +46,10 @@ public final class TypedValue {
             switch (t) {
                 case "String":
                 case "java.lang.String":
+                    return s;
+                case "StringBuilder":
+                    return new StringBuilder(s);
+                case "org.codehaus.groovy.runtime.GStringImpl": // a script's "a ${b}", carried on as its text
                     return s;
                 case "Integer":
                 case "java.lang.Integer":
@@ -80,6 +92,67 @@ public final class TypedValue {
                 throw new IllegalArgumentException("Date value '" + s + "' must be ISO-8601, e.g. 2026-01-31T12:00:00Z");
             }
         }
+    }
+
+    /** A row's value; a map, list or set that {@link #writeList} gave as {@code json} is built again. */
+    private static Object fromRow(Map<String, Object> row) {
+        String type = Json.str(row, "type", "String");
+        Supplier<Object> container = CONTAINERS.get(type);
+        if (container == null || row.get("json") == null) {
+            return toJava(type, row.get("value"));
+        }
+        return fill(container.get(), row.get("json"));
+    }
+
+    /** The collection classes that are carried from one run to the next. */
+    private static final Map<String, Supplier<Object>> CONTAINERS = Map.of(
+            "java.util.LinkedHashMap", LinkedHashMap::new, "java.util.HashMap", HashMap::new,
+            "java.util.TreeMap", TreeMap::new, "java.util.concurrent.ConcurrentHashMap", ConcurrentHashMap::new,
+            "java.util.ArrayList", ArrayList::new, "java.util.LinkedList", LinkedList::new,
+            "java.util.HashSet", HashSet::new, "java.util.LinkedHashSet", LinkedHashSet::new);
+
+    @SuppressWarnings("unchecked")
+    private static Object fill(Object container, Object json) {
+        if (container instanceof Map && json instanceof Map) {
+            ((Map<String, Object>) json).forEach((k, v) -> ((Map<String, Object>) container).put(k, nested(v)));
+        } else if (container instanceof Collection && json instanceof List) {
+            ((List<Object>) json).forEach(v -> ((Collection<Object>) container).add(nested(v)));
+        }
+        return container;
+    }
+
+    private static Object nested(Object json) {
+        if (json instanceof Map) {
+            return fill(new LinkedHashMap<String, Object>(), json);
+        }
+        if (json instanceof List) {
+            return fill(new ArrayList<>(), json);
+        }
+        // Json reads whole numbers as Long; only Integers are written (see exact).
+        return json instanceof Long ? (Object) ((Long) json).intValue() : json;
+    }
+
+    /**
+     * Whether JSON gives back exactly this value inside a collection: Strings, Booleans, Integers, BigDecimals with a
+     * fraction, null, and the maps and lists that Groovy's literals make.
+     */
+    private static boolean exact(Object v, int depth) {
+        if (v == null || v instanceof String || v instanceof Boolean || v instanceof Integer) {
+            return true;
+        }
+        if (v instanceof BigDecimal) {
+            return ((BigDecimal) v).scale() > 0;
+        }
+        return depth < 20 && (v.getClass() == LinkedHashMap.class || v.getClass() == ArrayList.class)
+                && exactContents(v, depth);
+    }
+
+    private static boolean exactContents(Object container, int depth) {
+        if (container instanceof Map) {
+            return ((Map<?, ?>) container).entrySet().stream()
+                    .allMatch(e -> e.getKey() instanceof String && exact(e.getValue(), depth + 1));
+        }
+        return ((Collection<?>) container).stream().allMatch(e -> exact(e, depth + 1));
     }
 
     public static String typeOf(Object value) {
@@ -132,7 +205,7 @@ public final class TypedValue {
                 if (name.isEmpty() || Json.bool(m, "disabled", false)) {
                     continue;
                 }
-                out.put(name, toJava(Json.str(m, "type", "String"), m.get("value")));
+                out.put(name, fromRow(m));
             }
         } else if (json instanceof Map) {
             for (Map.Entry<String, Object> e : ((Map<String, Object>) json).entrySet()) {
@@ -155,10 +228,15 @@ public final class TypedValue {
     public static List<Object> writeList(Map<String, Object> values) {
         List<Object> list = new ArrayList<>();
         for (Map.Entry<String, Object> e : values.entrySet()) {
-            list.add(Json.o()
+            Object v = e.getValue();
+            Json.Obj row = Json.o()
                     .with("name", e.getKey())
-                    .with("value", display(e.getValue()))
-                    .with("type", typeOf(e.getValue())));
+                    .with("value", display(v))
+                    .with("type", typeOf(v));
+            if (v != null && CONTAINERS.containsKey(v.getClass().getName()) && exactContents(v, 0)) {
+                row.with("json", v);
+            }
+            list.add(row);
         }
         return list;
     }

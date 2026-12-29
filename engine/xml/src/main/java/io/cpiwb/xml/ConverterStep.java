@@ -199,7 +199,7 @@ public final class ConverterStep {
             for (int i = 0; i < w.out.length(); i++) {
                 char c = w.out.charAt(i);
                 if (c < 0x20 && c != '\t' && c != '\n' && c != '\r' || c == 0xFFFE || c == 0xFFFF) {
-                    warnOnce("char", String.format("The JSON holds the character U+%04X, which XML 1.0 does not allow: the "
+                    warnOnce("char", String.format(java.util.Locale.ROOT, "The JSON holds the character U+%04X, which XML 1.0 does not allow: the "
                             + "result is not well-formed.", (int) c));
                     break;
                 }
@@ -346,7 +346,7 @@ public final class ConverterStep {
             /** SAP's naming rules: start with a letter or underscore, then letters, digits, - _ .; not "xml...". */
             void checkName(String name, String member) {
                 boolean ok = !name.isEmpty() && (Character.isLetter(name.charAt(0)) || name.charAt(0) == '_')
-                        && !name.toLowerCase().startsWith("xml");
+                        && !name.toLowerCase(java.util.Locale.ROOT).startsWith("xml");
                 for (int i = 1; ok && i < name.length(); i++) {
                     char c = name.charAt(i);
                     ok = Character.isLetterOrDigit(c) || c == '-' || c == '_' || c == '.';
@@ -985,7 +985,7 @@ public final class ConverterStep {
         /** The CSV field separator: the character itself, \t for a tab, or the name of a common one. */
         String fieldSeparator() {
             String s = str("fieldSeparator", ",");
-            switch (s.toLowerCase()) {
+            switch (s.toLowerCase(java.util.Locale.ROOT)) {
                 case "":
                 case "comma":
                     return ",";
@@ -1106,7 +1106,7 @@ public final class ConverterStep {
                 case '\f': sb.append("\\f"); break;
                 default:
                     if (c < 0x20) {
-                        sb.append(String.format("\\u%04x", (int) c));
+                        sb.append(String.format(java.util.Locale.ROOT, "\\u%04x", (int) c));
                     } else {
                         sb.append(c);
                     }

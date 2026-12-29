@@ -562,4 +562,41 @@ class CoreTest {
         assertTrue(Files.isRegularFile(Path.of(c.get(0))), c.get(0));
         assertEquals("7777", new Cli.Args(c.subList(c.size() - 4, c.size()).toArray(new String[0])).get("--http"));
     }
+
+    @Test
+    void aCaseFileMayStartWithAByteOrderMark(@TempDir Path tmp) throws Exception {
+        Files.writeString(tmp.resolve("case.json"), "\uFEFF{\"step\":\"xslt\",\"profile\":\"groovy-1.x\"}");
+        TestRunner.CaseResult r = new TestRunner(null, "saxon-he-9.9").run(tmp.resolve("case.json"));
+        assertEquals("skipped", r.status, r.messages.toString());
+    }
+
+    /** A project beyond the limit names how many entries it has: the list is cut, not silently. */
+    @Test
+    void aCutFileListSaysHowManyThereAre(@TempDir Path tmp) throws Exception {
+        for (int i = 0; i < ProjectFiles.MAX_LISTED + 3; i++) {
+            Files.createFile(tmp.resolve("f" + i + ".txt"));
+        }
+        Map<String, Object> r = new ProjectFiles().open(Map.of("dir", tmp.toString()));
+        assertEquals(ProjectFiles.MAX_LISTED, ((List<?>) r.get("files")).size());
+        assertEquals(ProjectFiles.MAX_LISTED + 3, r.get("filesTotal"));
+    }
+    @Test
+    void collectionsAndGStringsCanBeCarriedToTheNextRun() {
+        Map<String, Object> state = new java.util.concurrent.ConcurrentHashMap<>();
+        state.put("n", 1);
+        state.put("list", new java.util.ArrayList<>(List.of("a", new java.math.BigDecimal("2.5"), true)));
+        Map<String, Object> before = new java.util.LinkedHashMap<>();
+        before.put("state", state);
+        before.put("b", new StringBuilder("q"));
+        Object rows = Json.parse(Json.write(TypedValue.writeList(before)));
+        Map<String, Object> after = TypedValue.readMap(rows);
+        assertEquals(java.util.concurrent.ConcurrentHashMap.class, after.get("state").getClass());
+        assertEquals(state, after.get("state"));
+        assertEquals("q", after.get("b").toString());
+
+        // A value JSON would change (a Long) makes the collection one that is not carried.
+        before.put("state", new java.util.ArrayList<>(List.of(1L)));
+        assertFalse(Json.write(TypedValue.writeList(before)).contains("\"json\""));
+    }
+
 }

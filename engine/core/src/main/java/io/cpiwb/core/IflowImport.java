@@ -20,11 +20,12 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.Properties;
 import java.util.stream.Stream;
+import java.util.zip.CheckedInputStream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
-import java.util.zip.ZipInputStream;
 
 /**
  * Imports an exported iFlow (zip) into the project and lists its Groovy Script and XSLT Mapping
@@ -119,33 +120,38 @@ public final class IflowImport {
 
     /** Unpack and verify the archive without touching any project destination. */
     static Staged stage(Path zip, Path staging, String name, ImportBudget budget) throws IOException {
-        String n = name == null || name.isBlank() ? zip.getFileName().toString().replaceFirst("\\.zip$", "") : name;
+        String n = name == null || name.isBlank() ? zip.getFileName().toString().replaceFirst("(?i)\\.zip$", "") : name;
         String folder = folderName(n);
-        int entries;
-        try (ZipFile central = new ZipFile(zip.toFile())) {
-            entries = central.size();
-            budget.entries(entries);
-        }
         Path dir = Files.createTempDirectory(staging, "artifact-");
         int files = 0;
         // Each written entry by its normalized name, to name the earlier one when two entries land on one file.
         Map<String, String> written = new java.util.HashMap<>();
-        try (ZipInputStream in = new ZipInputStream(Files.newInputStream(zip))) {
-            ZipEntry e;
-            while ((e = in.getNextEntry()) != null) {
-                if (--entries < 0) throw new IOException("ZIP entry count disagrees with its directory.");
+        // Read through the archive's directory: a ZipInputStream refuses uncompressed entries whose size follows the
+        // data, which is a valid ZIP that some tools write.
+        try (ZipFile archive = new ZipFile(zip.toFile())) {
+            budget.entries(archive.size());
+            List<ZipEntry> all = new ArrayList<>(java.util.Collections.list(archive.entries()));
+            // Before reading any: ZipFile finds the data by the entry's name, so one of two entries gets the other's.
+            Set<String> names = new java.util.HashSet<>();
+            for (ZipEntry e : all) {
+                if (!names.add(e.getName()) && !e.isDirectory()) {
+                    throw duplicate(e.getName(), e.getName(), null);
+                }
+            }
+            for (ZipEntry e : all) {
                 Path out = dir.resolve(e.getName()).normalize();
                 if (!out.startsWith(dir) || out.equals(dir) || Path.of(e.getName()).isAbsolute()) {
                     throw new IOException("Zip entry outside the target folder: " + e.getName());
                 }
-                InputStream content = budget.bounded(in);
                 try {
                     if (e.isDirectory()) {
                         Files.createDirectories(out);
-                        content.transferTo(OutputStream.nullOutputStream());
                     } else {
                         Files.createDirectories(out.getParent());
-                        Files.copy(content, out); // stage is empty; duplicate file names are an error
+                        try (CheckedInputStream content = ArtifactImport.checkedStream(archive, e, budget)) {
+                            Files.copy(content, out); // stage is empty; duplicate file names are an error
+                            ArtifactImport.checkCrc(e, content);
+                        }
                         files++;
                     }
                 } catch (java.nio.file.FileAlreadyExistsException clash) {
@@ -154,7 +160,6 @@ public final class IflowImport {
                 written.putIfAbsent(key(dir, out), e.getName());
             }
         }
-        if (entries != 0) throw new IOException("ZIP entry count disagrees with its directory.");
         try (Stream<Path> paths = Files.walk(dir)) {
             return new Staged(folder, dir, paths.filter(p -> !p.equals(dir)).sorted().toList(), files);
         }
@@ -369,17 +374,46 @@ public final class IflowImport {
 
     static Map<String, Object> steps(Path projectRoot, List<ProjectPaths.Entry> models) {
         List<Object> steps = new ArrayList<>();
+        List<Object> warnings = new ArrayList<>();
         Path iflows = projectRoot.resolve("iflows");
         for (ProjectPaths.Entry model : models) {
             try {
                 model.requireReadable();
                 steps.addAll(parse(model.path(), flowRoot(iflows, model.path()), projectRoot));
+                for (String message : nameWarnings(ProjectPaths.checked(projectRoot, model.path()))) {
+                    warnings.add(Json.o().with("iflow", iflowName(iflows, model.path())).with("message", message));
+                }
             } catch (Exception ex) {
                 steps.add(Json.o().with("iflow", ProjectPaths.label(projectRoot, model.path())).with("type", "error")
                         .with("name", "Cannot read iFlow model: " + ex.getMessage()));
             }
         }
-        return Json.o().with("steps", steps).with("models", models.size());
+        return Json.o().with("steps", steps).with("models", models.size()).with("warnings", warnings);
+    }
+
+    /**
+     * Sender and receiver names with a space: the tenant's editor reports them as an error (reported from a tenant,
+     * docs/plan.md F73). A model that cannot be read gives nothing; {@code steps} reports it.
+     */
+    static List<String> nameWarnings(Path model) {
+        List<String> out = new ArrayList<>();
+        try {
+            DocumentBuilderFactory f = DocumentBuilderFactory.newDefaultInstance();
+            f.setNamespaceAware(true);
+            f.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+            NodeList all = f.newDocumentBuilder().parse(model.toFile()).getElementsByTagNameNS("*", "participant");
+            for (int i = 0; i < all.getLength(); i++) {
+                Element p = (Element) all.item(i);
+                String name = p.getAttribute("name");
+                if (p.getAttribute("processRef").isEmpty() && name.chars().anyMatch(Character::isWhitespace)) {
+                    out.add("The sender or receiver '" + name + "' has a space in its name, which the tenant's editor "
+                            + "reports as an error.");
+                }
+            }
+        } catch (Exception unreadable) {
+            return out;
+        }
+        return out;
     }
 
     static String iflowName(Path iflows, Path path) {

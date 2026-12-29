@@ -411,6 +411,24 @@ await (await menuOn('renamed.xsd')).getByRole('menuitem', { name: 'Delete…' })
 await answer();
 await page.locator('.tree .file', { hasText: 'renamed.xsd' }).waitFor({ state: 'detached', timeout: 10000 });
 if (fs.existsSync(path.join(project, 'schemas/renamed.xsd'))) fail('delete left schemas/renamed.xsd behind');
+// A file list that cannot be read is told, not left as it was.
+await page.route('**/rpc', (route) => (route.request().postData()?.includes('"project.list"')
+  ? route.fulfill({ json: { id: route.request().postDataJSON().id, error: { message: 'list-failed-here' } } }) : route.continue()));
+await page.getByTitle('Reload file list').click();
+await page.locator('.banner.error', { hasText: 'list-failed-here' }).waitFor({ timeout: 5000 })
+  .catch(() => fail('a file list that cannot be read is not reported'));
+await page.unroute('**/rpc');
+// An archive's bytes are no text: a rename moves them as they are.
+const gz = Buffer.from([0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 3, 0xb3, 0xd1, 0xb7, 3, 0, 0xfe, 0xff, 0x80]);
+fs.mkdirSync(path.join(project, 'archives'), { recursive: true });
+fs.writeFileSync(path.join(project, 'archives/bytes.gz'), gz);
+await page.getByTitle('Reload file list').click();
+await page.locator('.tree .file', { hasText: 'bytes.gz' }).waitFor({ timeout: 10000 });
+await (await menuOn('bytes.gz')).getByRole('menuitem', { name: 'Rename…' }).click();
+await answer('archives/moved.gz');
+await page.locator('.tree .file', { hasText: 'moved.gz' }).waitFor({ timeout: 10000 });
+if (!fs.readFileSync(path.join(project, 'archives/moved.gz')).equals(gz)) fail('renaming an archive changed its bytes');
+if (fs.existsSync(path.join(project, 'archives/bytes.gz'))) fail('rename left archives/bytes.gz behind');
 
 // 7) XPath.
 await page.getByRole('tab', { name: 'XPath' }).click();
@@ -706,6 +724,19 @@ await page.getByTitle('Run (Ctrl+Enter)').click();
 await page.locator('section.output .view-lines', { hasText: 'TENANT_TRACE' }).waitFor({ timeout: 15000 })
   .catch(async () => fail('the imported mapping did not run on the imported message: ' + (await page.locator('section.output').innerText()).slice(0, 300)));
 if ((await page.evaluate(() => location.hash)) !== '') fail('the shared data stayed in the address');
+
+// 14) A mapping with a space and an umlaut in its name: its URI writes them encoded.
+fs.writeFileSync(path.join(project, 'mappings/mäp 1.xsl'), '<xsl:stylesheet version="2.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">\n'
+  + '<xsl:template match="/"><xsl:value-of select="1 +"/></xsl:template></xsl:stylesheet>');
+await page.getByTitle('Reload file list').click();
+await page.locator('.tree .file', { hasText: 'mäp 1.xsl' }).click();
+await page.getByRole('dialog').getByRole('button', { name: 'OK' }).click(); // discards the imported mapping
+await page.locator('section.mapping h2', { hasText: 'mäp 1.xsl' }).waitFor({ timeout: 5000 });
+await page.getByTitle('Run (Ctrl+Enter)').click();
+await page.locator('section.output .badge.bad', { hasText: 'compile' }).waitFor({ timeout: 15000 });
+await page.locator('section.mapping .squiggly-error').first().waitFor({ timeout: 5000 })
+  .catch(() => fail('a compile error in a mapping whose name has a space is not marked in the editor'));
+if (shots) await page.screenshot({ path: path.join(shots, '14-marker.png') });
 
 if (errors.length) fail('browser errors: ' + errors.join(' | '));
 await browser.close();

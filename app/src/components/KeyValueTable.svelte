@@ -57,7 +57,7 @@
               <td class="on"><input type="checkbox" checked={!row.disabled} aria-label="Enabled"
                   onchange={(e) => { row.disabled = !(e.target as HTMLInputElement).checked; onchange?.(); }} /></td>
               <td><input class="mono" placeholder="name" bind:value={row.name} oninput={() => onchange?.()} aria-label="Name" /></td>
-              <td><input class="mono" placeholder="value" bind:value={row.value} oninput={() => onchange?.()} aria-label="Value" disabled={row.type === 'null'} /></td>
+              <td><input class="mono" placeholder="value" bind:value={row.value} oninput={() => { delete row.json; onchange?.(); }} aria-label="Value" disabled={row.type === 'null'} /></td>
               <td class="type">
                 <select bind:value={row.type} onchange={() => onchange?.()} aria-label="Type">
                   {#each TYPES as t}<option value={t}>{t}</option>{/each}

@@ -127,10 +127,8 @@ public final class XPathStep {
                 items.add(withPlace(describeDom((Node) res.value()), domPlace((Node) res.value(), positions)));
                 break;
             case NUMBER:
-                Object num = res.value();
-                double d = ((Number) num).doubleValue();
                 items.add(Json.o().with("kind", "atomic").with("type", "number")
-                        .with("value", d == Math.rint(d) && !Double.isInfinite(d) ? String.valueOf((long) d) : String.valueOf(d)));
+                        .with("value", number(((Number) res.value()).doubleValue())));
                 break;
             case BOOLEAN:
                 items.add(Json.o().with("kind", "atomic").with("type", "boolean").with("value", String.valueOf(res.value())));
@@ -138,6 +136,16 @@ public final class XPathStep {
             default:
                 items.add(Json.o().with("kind", "atomic").with("type", "string").with("value", String.valueOf(res.value())));
         }
+    }
+
+    /** A number as XPath 1.0's string() writes it (4.2): no exponent, whole numbers without a decimal point. */
+    static String number(double d) {
+        if (Double.isNaN(d) || Double.isInfinite(d)) {
+            return String.valueOf(d);
+        }
+        String s = new java.math.BigDecimal(String.valueOf(d)).toPlainString();
+        s = s.contains(".") ? s.replaceFirst("\\.?0+$", "") : s;
+        return "-0".equals(s) ? "0" : s;
     }
 
     /** The iFlow's namespace mapping (prefix to URI) for the JDK's XPath. */
@@ -300,7 +308,7 @@ public final class XPathStep {
                         .with("value", item.getStringValue()));
             } else if (item instanceof XdmNode) {
                 XdmNode node = (XdmNode) item;
-                String kind = node.getNodeKind().name().toLowerCase();
+                String kind = node.getNodeKind().name().toLowerCase(java.util.Locale.ROOT);
                 items.add(withPlace(Json.o().with("kind", kind)
                         .with("name", node.getNodeName() == null ? null : node.getNodeName().toString())
                         .with("value", "element".equals(kind) || "document".equals(kind)
@@ -370,7 +378,7 @@ public final class XPathStep {
 
     /** Pretty-prints an XML document (used by the UI's "Format" button). */
     public Map<String, Object> format(Map<String, Object> req) {
-        String text = Json.str(req, "text", "");
+        String text = io.cpiwb.core.TextFiles.withoutBom(Json.str(req, "text", ""));
         try {
             // Formatting reads no files: no project, so external entities fail instead of expanding.
             XdmNode doc = processor.newDocumentBuilder().build(new ProjectResolver(null, null).source(

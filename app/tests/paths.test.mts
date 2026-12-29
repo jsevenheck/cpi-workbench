@@ -1,7 +1,7 @@
 // Unit tests of path comparison: node --test tests/
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isArchive, pathKey, projectPath, shownInTree } from '../src/lib/paths.ts';
+import { isArchive, pathKey, projectPath, shownInTree, namesFile } from '../src/lib/paths.ts';
 
 test('pathKey gives every spelling of a project path the same key', () => {
   const key = pathKey('scripts/new-script.groovy');
@@ -26,12 +26,25 @@ test('projectPath: a case-relative file as a project path, keeping ".." above th
   assert.equal(projectPath('tests/case', '..\\..\\..\\x.txt'), '../x.txt', 'backslashes as separators');
 });
 
+test('a diagnostic belongs to the file its URI names, also with spaces and umlauts', () => {
+  assert.ok(namesFile('file:///tmp/p/m/%C3%A4%20b.xsl', 'm/ä b.xsl'));
+  assert.ok(namesFile('cpiwb:/m/ä%20b.xsl', 'm/ä b.xsl'));
+  assert.ok(namesFile('cpiwb:/mapping.xsl', 'mapping.xsl'));
+  assert.ok(namesFile('100%.xsl', '100%.xsl'), 'no escape');
+  assert.ok(!namesFile('file:///tmp/p/types.xsd', 'main.xsd'));
+  assert.ok(!namesFile('file:///tmp/p/xmain.xsd', 'main.xsd'));
+  const files = ['map.xsl', 'lib/map.xsl'];
+  assert.ok(!namesFile('file:///tmp/p/lib/map.xsl', 'map.xsl', files), 'the included file of the same name');
+  assert.ok(namesFile('file:///tmp/p/lib/map.xsl', 'lib/map.xsl', files));
+  assert.ok(namesFile('file:///tmp/p/map.xsl', 'map.xsl', files));
+});
+
 test('the sidebar lists the archives a Decoder reads, with the files a tab opens', () => {
   for (const p of ['inputs/order.zip', 'inputs/long.xml.gz', 'archives/Order.ZIP', 'inputs/a.GZ']) {
     assert.ok(shownInTree(p), p);
     assert.ok(isArchive(p), p);
   }
-  for (const p of ['mappings/a.xsl', 'scripts/a.groovy', 'inputs/a.csv']) {
+  for (const p of ['mappings/a.xsl', 'scripts/a.groovy', 'scripts/a.gsh', 'inputs/a.csv']) {
     assert.ok(shownInTree(p), p);
     assert.ok(!isArchive(p), p);
   }

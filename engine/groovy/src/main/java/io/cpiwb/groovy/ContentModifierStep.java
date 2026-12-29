@@ -189,7 +189,7 @@ public final class ContentModifierStep {
 
     private static Map<String, Object> apply(Exchange exchange, boolean header, Map<String, Object> row, List<Diagnostic> diags) {
         String name = Json.str(row, "name", "").trim();
-        String type = Json.str(row, "type", "constant").trim().toLowerCase();
+        String type = Json.str(row, "type", "constant").trim().toLowerCase(java.util.Locale.ROOT);
         String value = Json.str(row, "value", "");
         String where = (header ? "Header " : "Property ") + name;
         Json.Obj step = Json.o().with("table", header ? "header" : "property").with("name", name);

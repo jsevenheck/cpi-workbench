@@ -1,5 +1,6 @@
 package io.cpiwb.groovy;
 
+import java.nio.charset.StandardCharsets;
 import com.sap.gateway.ip.core.customdev.util.SoapHeader;
 import org.apache.camel.Exchange;
 
@@ -34,6 +35,53 @@ public abstract class MessageSupport<A> {
     /** The underlying Camel exchange (not part of SAP's API). */
     public Exchange getExchangeForSimulator() {
         return exchange;
+    }
+
+    /** The iFlow the script runs in and the answers of its ProcessDirect calls, as the run was given them. */
+    private String iflowId;
+    private List<Map<String, Object>> processDirect = List.of();
+    private final List<Map<String, Object>> processDirectCalls = new ArrayList<>();
+
+    void simulate(String iflowId, List<Map<String, Object>> processDirect) {
+        this.iflowId = iflowId;
+        this.processDirect = processDirect;
+    }
+
+    /** What message.exchange.context.name returns when the run gives no iFlow id and the script is in no iFlow. */
+    static final String DEFAULT_IFLOW_ID = "SimulatedIFlow";
+    private boolean defaultIflowIdRead;
+
+    protected String iflowIdForSimulator() {
+        if (iflowId == null) {
+            defaultIflowIdRead = true;
+            return DEFAULT_IFLOW_ID;
+        }
+        return iflowId;
+    }
+
+    boolean defaultIflowIdRead() {
+        return defaultIflowIdRead;
+    }
+
+    /**
+     * Records a ProcessDirect call and returns the answer given for its address, or null when none was given.
+     * Public for the v2 message's class loader; the result map has "body" or "error".
+     */
+    protected Map<String, Object> processDirectForSimulator(String address, byte[] content) {
+        Map<String, Object> call = new LinkedHashMap<>();
+        call.put("address", address);
+        call.put("body", content == null ? null : new String(content, StandardCharsets.UTF_8));
+        processDirectCalls.add(call);
+        for (Map<String, Object> answer : processDirect) {
+            if (address != null && address.equals(answer.get("address"))) {
+                return answer;
+            }
+        }
+        return null;
+    }
+
+    List<Map<String, Object>> processDirectCalls() {
+        return processDirectCalls;
     }
 
     protected long createdForSimulator() {

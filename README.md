@@ -82,7 +82,10 @@ For Claude Code on Windows, add `.mcp.json` to the project:
 The app window need not be open. In Claude Desktop the same `"args": ["mcp"]` works without a project, for sources
 written in the chat (use the full path as `command`). ChatGPT desktop / Codex, Hermes Agent and Google Antigravity / Gemini CLI
 have [entries of their own](docs/mcp.md#setup). To work with files, name a folder: `--project` for one project, or `--workspace` for a folder with one project per integration, which the agent opens and creates as needed.
-Configurations, other platforms and server privileges: [MCP setup](docs/mcp.md#setup).
+Configurations, other platforms and server privileges: [MCP setup](docs/mcp.md#setup). A [skill](docs/mcp.md#skill-for-agents) tells
+a coding agent (with a shell and file access) how to build iFlows with these tools; the one for the latest release is
+[`cpi-iflow-skill.zip`](https://github.com/jsevenheck/cpi-workbench/releases/latest/download/cpi-iflow-skill.zip) on the
+[release page](https://github.com/jsevenheck/cpi-workbench/releases/latest) (from 0.11.0 on).
 
 ## Documentation and contributing
 

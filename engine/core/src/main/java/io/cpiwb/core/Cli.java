@@ -107,7 +107,7 @@ public final class Cli {
     public static void printDiagnostics(Map<String, Object> r) {
         for (Object d : Json.arr(r, "diagnostics")) {
             Map<String, Object> m = (Map<String, Object>) d;
-            StringBuilder sb = new StringBuilder(String.valueOf(m.get("severity")).toUpperCase());
+            StringBuilder sb = new StringBuilder(String.valueOf(m.get("severity")).toUpperCase(Locale.ROOT));
             if (m.get("line") != null) {
                 sb.append(" line ").append(m.get("line"));
                 if (m.get("column") != null) {
@@ -261,7 +261,7 @@ public final class Cli {
         } else {
             for (Object o : Json.arr(r, "results")) {
                 Map<String, Object> c = (Map<String, Object>) o;
-                System.out.printf("%-8s %s (%s ms)%n", c.get("status").toString().toUpperCase(), c.get("name"), c.get("ms"));
+                System.out.printf("%-8s %s (%s ms)%n", c.get("status").toString().toUpperCase(Locale.ROOT), c.get("name"), c.get("ms"));
                 for (Object m : (List<Object>) c.get("messages")) {
                     System.out.println("         " + m);
                 }

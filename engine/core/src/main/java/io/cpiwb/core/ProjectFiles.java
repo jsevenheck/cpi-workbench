@@ -64,9 +64,10 @@ public final class ProjectFiles {
         root = dir;
         unavailable = null;
         Path marker = root.resolve("cpi-workbench.json");
+        List<ProjectPaths.Entry> list = list();
         return Json.o().with("root", root.toString())
                 .with("isProject", ProjectPaths.inside(root, marker) && Files.isRegularFile(marker))
-                .with("files", list());
+                .with("files", listed(list)).with("filesTotal", list.size());
     }
 
     /** Forgets the open project, so runs no longer see its files or platform data. */
@@ -114,13 +115,21 @@ public final class ProjectFiles {
 
     public synchronized Map<String, Object> listing() throws IOException {
         requireRoot();
-        return Json.o().with("root", root.toString()).with("files", list());
+        List<ProjectPaths.Entry> list = list();
+        return Json.o().with("root", root.toString()).with("files", listed(list)).with("filesTotal", list.size());
     }
 
-    private List<Object> list() throws IOException {
-        return ProjectPaths.scan(root, root, 8, path -> path.equals(root) || !SKIP.contains(path.getFileName().toString()))
-                .stream().filter(e -> e.error() == null && !e.path().equals(root)).limit(5000)
+    /** The most entries an answer lists; {@code filesTotal} beside it says how many there are. */
+    static final int MAX_LISTED = 5000;
+
+    private List<Object> listed(List<ProjectPaths.Entry> entries) {
+        return entries.stream().limit(MAX_LISTED)
                 .<Object>map(e -> Json.o().with("path", ProjectPaths.label(root, e.path())).with("dir", e.directory())).toList();
+    }
+
+    private List<ProjectPaths.Entry> list() throws IOException {
+        return ProjectPaths.scan(root, root, 8, path -> path.equals(root) || !SKIP.contains(path.getFileName().toString()))
+                .stream().filter(e -> e.error() == null && !e.path().equals(root)).toList();
     }
 
     public synchronized Map<String, Object> read(Map<String, Object> p) throws IOException {
@@ -178,7 +187,9 @@ public final class ProjectFiles {
         requireRoot();
         Map<String, Object> r = ArtifactImport.importZip(Path.of(Json.str(p, "zip", "")), root, Json.str(p, "name", null),
                 Json.bool(p, "createNew", false));
-        r.put("fileList", list());
+        List<ProjectPaths.Entry> list = list();
+        r.put("fileList", listed(list));
+        r.put("filesTotal", list.size());
         return r;
     }
 

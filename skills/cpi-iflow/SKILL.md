@@ -50,11 +50,16 @@ The CPI Workbench MCP server runs iFlow steps locally. Its tools may carry a pre
 The server has no tool that generates an iFlow; you may write one with your own file tools. Do not write the
 archive's structure or the step and adapter versions from memory: take them from an export of the user's
 tenant or from a package SAP publishes, ask for one if you have none, and say which you used. Then check
-what you wrote, not only the sources you started from:
+what you wrote, not only the sources you started from. For a 2.x script step, the best template is one the
+user creates in the tenant's editor and downloads.
+
+Before the import, check what a local import does not: sender and receiver names contain no spaces (the
+tenant's editor reports an error), and well-formed XML alone says nothing about the editor accepting it.
 
 1. `import_iflow` the ZIP (a new project, or `overwrite: true` after a change).
 2. `iflow_diagram`: every step is there, in the intended order, with the intended routes and settings.
-3. `project_info`: scripts, mappings and schemas are found (`functionFound`), flow steps have their configuration.
+3. `project_info`: scripts, mappings and schemas are found (`fileFound`, `functionFound`), a script step's
+   `profile` is the version you meant, flow steps have their configuration.
 4. Run the **imported** steps in order (`run_flow_step` with `iflowStep`; scripts, mappings and schemas from the
    imported files).
 
@@ -75,6 +80,8 @@ step settings; for a new one ask, or state your choice), and run the script on t
 - `runtime: both` shows what differs, but a script with the wrong import for its step is not proven by it.
 - ProcessDirect calls from a 2.x script (`ProcessDirectService`) are not simulated: they stop with
   `UnsupportedInSimulator`. Test the code around the call and list the call as not tested.
+- `message.exchange` in a 2.x script (for the iFlow's name, for instance) is not simulated either: the run
+  fails with a `MissingPropertyException`. List it as not tested.
 - SAP does not support 2.x scripts in Message Mappings: write mapping functions for 1.x.
 
 ## Design guidelines
@@ -84,7 +91,9 @@ are authoritative; read them if you can open them, and say so if you cannot. Wor
 in their spirit (not SAP's wording):
 
 - No hard-coded hosts, paths or credentials: externalize with `{{parameters}}`; credentials by alias.
-- Handle errors in an Exception Subprocess; make the failure visible to the sender or in the log.
+- Handle errors in an Exception Subprocess; make the failure visible to the sender or in the log. A script
+  there must not throw itself: that hides the original error.
+- A synchronous sender waits until the flow ends: ask how long the caller waits if the flow can take long.
 - Keep large messages streaming where possible; avoid reading the whole body into a String in scripts.
 - Do not log payloads or secrets by default; make payload logging switchable.
 - Readable flows: speaking step names, local processes for long sequences, few scripts.

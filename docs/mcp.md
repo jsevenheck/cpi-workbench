@@ -217,7 +217,8 @@ The prompt **develop_step** (in Claude Desktop under **+**) starts this with a t
 method for building iFlows (run every step on the simulator, report evidence per step, say what is not tested), so you
 need not repeat it in each request. It does not replace the server; set that up first ([Setup](#setup)).
 
-Copy the folder `skills/cpi-iflow` to where your client looks for skills:
+Each release from 0.11.0 on carries it as [`cpi-iflow-skill.zip`](https://github.com/jsevenheck/cpi-workbench/releases/latest/download/cpi-iflow-skill.zip).
+Unpack it (or copy `skills/cpi-iflow` from a checkout) to where your client looks for skills:
 
 | Client | Folder | Documentation |
 |---|---|---|

@@ -12,7 +12,7 @@ of its version.
 
 - **A skill for coding agents** (`skills/cpi-iflow/SKILL.md`): how to build iFlows with the MCP tools, with every step run
   on the simulator and listed with its evidence, also for an iFlow ZIP the agent writes itself. Copy it into Claude Code, Codex, Hermes or another client that reads
-  Agent Skills ([MCP server](docs/mcp.md#skill-for-agents)).
+  Agent Skills ([MCP server](docs/mcp.md#skill-for-agents)). The release carries it as `cpi-iflow-skill.zip`.
 - **Groovy lint: SAP's upgrade readiness guidelines.** On 1.x and 2.x, the hints now also name what SAP's script editor
   checks under *Upgrade Readiness*: the class groups its documentation calls unsupported (`groovy.sql`, `net.sf.saxon`,
   Spring, Quartz, OSGi, HikariCP, BouncyCastle, OpenSAML signatures, Jasypt, IAIK, Apache SSHD, JSch), `System.exit`,

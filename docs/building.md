@@ -138,7 +138,7 @@ without hardened runtime, so the bundled JRE loads its libraries); it is not not
 Before tagging, check an installer by hand: [Manual test](manual-test.md).
 
 A tag `v<version>` builds, tests and publishes a GitHub release with the installers, the engine
-jars and `SHA256SUMS.txt` (job `release` in `build.yml`). It runs only when every other job passes.
+jars, the agent skill (`cpi-iflow-skill.zip`, zipped from `skills/`) and `SHA256SUMS.txt` (job `release` in `build.yml`). It runs only when every other job passes.
 
 1. In [`CHANGELOG.md`](../CHANGELOG.md), rename *Unreleased* to `## [<version>] - <date>`, add a new
    empty *Unreleased* section and update the links at the bottom. The release notes are this section.

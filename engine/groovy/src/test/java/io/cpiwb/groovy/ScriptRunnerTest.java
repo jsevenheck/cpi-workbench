@@ -673,6 +673,11 @@ class ScriptRunnerTest {
                     + "  return message\n}";
             Map<String, Object> x = run(ext, in("", List.of(), List.of()), null);
             assertTrue(Json.write(x).contains("UnsupportedInSimulator: ProcessDirectService"), () -> Json.write(x));
+
+            Map<String, Object> y = run(IMPORT + "def Message processData(Message message) {\n"
+                    + "  message.setHeader('flow', message.exchange?.context?.name)\n  return message\n}",
+                    in("", List.of(), List.of()), null);
+            assertTrue(Json.write(y).contains("UnsupportedInSimulator: message.exchange"), () -> Json.write(y));
         }
     }
 

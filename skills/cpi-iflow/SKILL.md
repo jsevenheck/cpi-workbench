@@ -23,6 +23,10 @@ The CPI Workbench MCP server runs iFlow steps locally. Its tools may carry a pre
    tested on CPI.
 4. **Do not invent CPI behaviour, APIs or settings.** Look them up with `reference` (`script-api`,
    `platform`, `fidelity`). If you still do not know, say so.
+5. **Not everything can be tested here, and that is fine.** The workbench runs only some step types and
+   only part of CPI. Use any step the design needs. If no tool covers it, or a run answers
+   `UnsupportedInSimulator`, do not retry, work around it or change the design to make it testable: list it as
+   **not tested** and go on. Rules 1 and 2 are about what the tools can run.
 
 ## Workflow
 
@@ -47,7 +51,8 @@ The CPI Workbench MCP server runs iFlow steps locally. Its tools may carry a pre
 
 ## When you write the iFlow itself (folder or ZIP)
 
-The server has no tool that generates an iFlow; you may write one with your own file tools. Do not write the
+Delivering the iFlow as a ZIP the user can import into the tenant is welcome. The server has no tool that
+generates one: write it with your own file tools. Do not write the
 archive's structure or the step and adapter versions from memory: take them from an export of the user's
 tenant or from a package SAP publishes, ask for one if you have none, and say which you used. Then check
 what you wrote, not only the sources you started from. For a 2.x script step, the best template is one the
@@ -80,8 +85,7 @@ step settings; for a new one ask, or state your choice), and run the script on t
 - `runtime: both` shows what differs, but a script with the wrong import for its step is not proven by it.
 - ProcessDirect calls from a 2.x script (`ProcessDirectService`) are not simulated: they stop with
   `UnsupportedInSimulator`. Test the code around the call and list the call as not tested.
-- `message.exchange` in a 2.x script (for the iFlow's name, for instance) is not simulated either: the run
-  fails with a `MissingPropertyException`. List it as not tested.
+- `message.exchange` in a 2.x script (for the iFlow's name, for instance) is not simulated either.
 - SAP does not support 2.x scripts in Message Mappings: write mapping functions for 1.x.
 
 ## Design guidelines

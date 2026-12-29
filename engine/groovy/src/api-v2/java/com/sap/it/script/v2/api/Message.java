@@ -93,6 +93,12 @@ public class Message extends MessageSupport<Attachment> {
         }
     }
 
+    /** {@code message.exchange}: a tenant has the class behind it (F6), but its members are not published. */
+    public Object getExchange() {
+        throw new UnsupportedOperationException("UnsupportedInSimulator: message.exchange (the internal "
+                + "com.sap.it.script.v2.api.Exchange) is not simulated.");
+    }
+
     public ExtensionFunctions getExtensionFunctions(Class<? extends ExtensionFunctions> type) {
         if (type == ExchangeExtensionFunctions.class) {
             long created = createdForSimulator();

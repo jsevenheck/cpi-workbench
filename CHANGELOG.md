@@ -31,6 +31,8 @@ of its version.
   without a reader or not at all, so it looked unused. The names a mapping gives to `getHeader`, `getProperty` and its
   custom functions now count, as do those its functions set; what cannot be followed is listed as *Not read*. The same in
   MCP's `iflow_where_used`.
+- **Groovy Script 2.x: `message.exchange`** failed with a `MissingPropertyException`; it now says
+  `UnsupportedInSimulator`. The access is still not simulated.
 - **Groovy lint: quotes and `//` in a slashy string** (`/https?:\/\//`) no longer hide the rest of the line from the hints.
 - **Import of ZIP files with uncompressed entries.** Some tools write entries whose size follows the data; the import
   refused such an export (*only DEFLATED entries can have EXT descriptor*).

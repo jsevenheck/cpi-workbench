@@ -58,6 +58,10 @@ tenant or from a package SAP publishes, ask for one if you have none, and say wh
 what you wrote, not only the sources you started from. For a 2.x script step, the best template is one the
 user creates in the tenant's editor and downloads.
 
+Keep the artifact as a folder of sources and build the ZIP from it, with `META-INF/` and `src/` at the top
+of the archive; change the sources, then rebuild. A script collection is an artifact of its own, and
+`import_iflow` does not take one by itself: run its scripts with `run_groovy` from your source files.
+
 Before the import, check what a local import does not: sender and receiver names contain no spaces (the
 tenant's editor reports an error), and well-formed XML alone says nothing about the editor accepting it.
 
@@ -91,10 +95,13 @@ step settings; for a new one ask, or state your choice), and run the script on t
 ## Design guidelines
 
 SAP's [Integration Flow Design Guidelines](https://help.sap.com/docs/cloud-integration/sap-cloud-integration/integration-flow-design-guidelines)
-are authoritative; read them if you can open them, and say so if you cannot. Working rules of this skill
+are authoritative; read them if you can open them, and say so if you cannot. SAP also publishes the product
+documentation as Markdown in [SAP-docs/btp-integration-suite](https://github.com/SAP-docs/btp-integration-suite),
+which is easier to fetch. Working rules of this skill
 in their spirit (not SAP's wording):
 
-- No hard-coded hosts, paths or credentials: externalize with `{{parameters}}`; credentials by alias.
+- No hard-coded hosts, paths, tenant names or credentials, in the artifact either: externalize with
+  `{{parameters}}`; secrets go into the tenant's Security Material and are named by alias.
 - Handle errors in an Exception Subprocess; make the failure visible to the sender or in the log. A script
   there must not throw itself: that hides the original error.
 - A synchronous sender waits until the flow ends: ask how long the caller waits if the flow can take long.
@@ -111,3 +118,5 @@ in their spirit (not SAP's wording):
    A step without a run is listed as **not tested**, with the reason.
 5. **Open points:** assumptions, what the simulator does not cover (adapters, the graphical mapping,
    steps `run_flow_step` does not offer), and what to test on the tenant.
+6. **The tenant round:** the user imports, configures and deploys; ask them to send back the editor's and the
+   deployment's messages. Passing here does not mean the editor is satisfied.

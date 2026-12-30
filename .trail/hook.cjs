@@ -5,11 +5,9 @@ const os = require('os');
 const { pathToFileURL } = require('url');
 const dir = process.env.CLAUDE_PROJECT_DIR || process.cwd();
 
-// The same code ships as @trailhq/trail-code and as @nanonets/graft, its old name;
-// either one answers, and the newer wins. @trailhq/trail is what builds from
-// source were called before the package was published.
-const PKGS = ['@trailhq/trail-code', '@nanonets/graft', '@trailhq/trail'];
-const BINS = process.platform === 'win32' ? ['trail.cmd', 'graft.cmd'] : ['trail', 'graft'];
+// Resolve Trail installations, including source builds named @trailhq/trail.
+const PKGS = ['@trailhq/trail-code', '@trailhq/trail'];
+const BINS = process.platform === 'win32' ? ['trail.cmd'] : ['trail'];
 
 // The dist/claude dir this machine's last init ran from, kept in the trail home
 // rather than in this committed file. Only a file we own and no one else can
@@ -46,7 +44,7 @@ function pkgAbove(file) {
   return null;
 }
 
-// The package behind each trail/graft command on PATH: the bin is a link into
+// The package behind each Trail command on PATH: the bin is a link into
 // the package (dist/cli.js in older releases, dist/bin/<name>.js now), and a
 // Windows .cmd sits beside the node_modules that holds it.
 function onPath() {
@@ -77,7 +75,8 @@ function globalRoot() {
 // The version of the package a dist/claude dir belongs to, or null if unreadable.
 function versionOf(distClaude) {
   try {
-    return JSON.parse(fs.readFileSync(path.join(distClaude, '..', '..', 'package.json'), 'utf8')).version || null;
+    const pkg = JSON.parse(fs.readFileSync(path.join(distClaude, '..', '..', 'package.json'), 'utf8'));
+    return PKGS.includes(pkg.name) ? pkg.version || null : null;
   } catch { return null; }
 }
 
@@ -100,6 +99,7 @@ function best(dirs, name) {
   for (const d of dirs) {
     if (!d || !fs.existsSync(path.join(d, name))) continue;
     const v = versionOf(d);
+    if (!v) continue;
     if (bestDir === null || newer(v, bestVer)) { bestDir = d; bestVer = v; }
   }
   return bestDir;
@@ -208,7 +208,7 @@ function flatLine(text, max) {
     .replace(/[\p{Cf}\ufe00-\ufe0f\u{e0100}-\u{e01ef}]/gu, '')
     .replace(/[\u0000-\u0008\u000e-\u001f\u007f-\u0084\u0086-\u009f]/g, '')
     .split(/\r\n|[\n\r\u000b\u000c\u0085\u2028\u2029]/)
-    .map((part) => part.replace(/^\s*(?:\[(?:trail|graft|trail-code)\]\s*)+/i, ''))
+    .map((part) => part.replace(/^\s*(?:\[(?:trail|trail-code)\]\s*)+/i, ''))
     .join(' ')
     .replace(/\s+/g, ' ')
     .trim();
